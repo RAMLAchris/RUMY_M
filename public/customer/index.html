@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Brand — Timeless Design. Modern Essence.</title>
+  <meta name="description" content="My Brand — modern fashion essentials. Dresses, tailoring, knitwear and accessories." />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='black'/><text y='72' x='50' text-anchor='middle' font-size='60' fill='white' font-family='Georgia'>M</text></svg>" />
+</head>
+<body>
+  <!-- promo bar -->
+  <div class="promo-bar">
+    <span>Complimentary shipping on all orders over $150</span>
+    <span class="promo-right" id="promo-auth">Sign in / Create account</span>
+  </div>
+
+  <!-- header -->
+  <header class="site-header">
+    <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="Menu">☰</button>
+    <a class="logo" href="#/">MY&nbsp;BRAND</a>
+    <nav class="main-nav" id="main-nav">
+      <a href="#/shop?sort=newest&new=1">NEW IN</a>
+      <a href="#/shop?category=women">WOMEN</a>
+      <a href="#/shop?category=men">MEN</a>
+      <a href="#/shop?category=accessories">ACCESSORIES</a>
+      <a href="#/shop">COLLECTIONS</a>
+      <a href="#/about">JOURNAL</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn" id="search-toggle" aria-label="Search">⌕</button>
+      <a class="icon-btn" href="#/account" aria-label="Account">👤</a>
+      <a class="icon-btn bag-btn" href="#/bag" aria-label="Bag">🛍<span class="badge" id="bag-count">0</span></a>
+    </div>
+  </header>
+
+  <!-- search drawer -->
+  <div class="search-drawer" id="search-drawer" hidden>
+    <form id="search-form" class="search-form">
+      <input type="search" id="search-input" placeholder="Search products…" autocomplete="off" />
+      <button type="submit">SEARCH</button>
+    </form>
+  </div>
+
+  <!-- routed view -->
+  <main id="view" class="view"></main>
+
+  <!-- footer -->
+  <footer class="site-footer">
+    <div class="value-props">
+      <div class="vp"><span class="vp-ic">🚚</span><div><strong>Complimentary Shipping</strong><small>On all orders over $150</small></div></div>
+      <div class="vp"><span class="vp-ic">↩</span><div><strong>Easy Returns</strong><small>Within 30 days, no questions</small></div></div>
+      <div class="vp"><span class="vp-ic">🔒</span><div><strong>Secure Payments</strong><small>Encrypted checkout</small></div></div>
+      <div class="vp"><span class="vp-ic">💬</span><div><strong>Personal Shopping</strong><small>Available on request</small></div></div>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <h4>SHOP</h4>
+        <a href="#/shop?category=women">Women</a><a href="#/shop?category=men">Men</a>
+        <a href="#/shop?category=accessories">Accessories</a><a href="#/shop?sort=newest&new=1">New arrivals</a>
+      </div>
+      <div>
+        <h4>HELP</h4>
+        <a href="#/account">My account</a><a href="#/orders">Order tracking</a>
+        <a href="#/bag">Shopping bag</a><a href="#/wishlist">Wishlist</a>
+      </div>
+      <div>
+        <h4>ABOUT</h4>
+        <a href="#/about">Our story</a><a href="#/about">Sustainability</a>
+        <a href="#/about">Stores</a><a href="#/about">Contact</a>
+      </div>
+      <div class="newsletter">
+        <h4>NEWSLETTER</h4>
+        <p>Be first to know about new collections.</p>
+        <form id="newsletter-form"><input type="email" placeholder="Email address" required /><button>SUBSCRIBE</button></form>
+      </div>
+    </div>
+    <div class="footer-base">© <span id="year"></span> My Brand. All rights reserved. — Full-stack demo: HTML/CSS/JS · Node/Express · MySQL</div>
+  </footer>
+
+  <!-- auth modal -->
+  <div class="modal-backdrop" id="auth-modal" hidden>
+    <div class="modal">
+      <button class="modal-close" data-close>×</button>
+      <div class="auth-tabs">
+        <button class="tab active" data-tab="login">SIGN IN</button>
+        <button class="tab" data-tab="register">CREATE ACCOUNT</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <label>Email<input type="email" name="email" required autocomplete="email" /></label>
+        <label>Password<input type="password" name="password" required autocomplete="current-password" /></label>
+        <p class="form-error" data-error></p>
+        <button class="btn btn-dark" type="submit">SIGN IN</button>
+        <p class="form-hint">Demo customer: customer@mybrand.com / Customer123!</p>
+      </form>
+      <form id="register-form" class="auth-form" hidden>
+        <label>Full name<input type="text" name="name" required minlength="2" /></label>
+        <label>Email<input type="email" name="email" required autocomplete="email" /></label>
+        <label>Password<input type="password" name="password" required minlength="8" autocomplete="new-password" /></label>
+        <p class="form-error" data-error></p>
+        <button class="btn btn-dark" type="submit">CREATE ACCOUNT</button>
+        <p class="form-hint">Password must be at least 8 characters.</p>
+      </form>
+    </div>
+  </div>
+
+  <script src="/shared/api.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

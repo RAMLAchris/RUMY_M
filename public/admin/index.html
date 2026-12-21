@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Brand — Admin Panel</title>
+  <link rel="stylesheet" href="/admin/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23111'/><text y='72' x='50' text-anchor='middle' font-size='60' fill='white' font-family='Georgia'>a</text></svg>" />
+</head>
+<body>
+  <!-- login screen (hidden once authenticated) -->
+  <div class="login-screen" id="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-logo">a&nbsp;<span>mybrand</span></div>
+      <h1>Admin sign in</h1>
+      <p>Restricted area — administrators only.</p>
+      <form id="login-form">
+        <label>Email<input type="email" name="email" required autocomplete="username" /></label>
+        <label>Password<input type="password" name="password" required autocomplete="current-password" /></label>
+        <p class="form-error" data-error></p>
+        <button type="submit">SIGN IN</button>
+        <p class="hint">Demo admin: admin@mybrand.com / Admin123!</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- application shell -->
+  <div class="shell" id="shell" hidden>
+    <!-- icon rail -->
+    <aside class="rail">
+      <div class="rail-logo">a</div>
+      <nav class="rail-nav" id="rail-nav">
+        <a href="#/dashboard" data-nav="dashboard" title="Dashboard">▦</a>
+        <a href="#/products" data-nav="products" title="Products">◫</a>
+        <a href="#/orders" data-nav="orders" title="Orders">▤</a>
+        <a href="#/inventory" data-nav="inventory" title="Inventory">▩</a>
+        <a href="#/customers" data-nav="customers" title="Customers">◉</a>
+        <a href="#/categories" data-nav="categories" title="Categories">❖</a>
+        <a href="#/reports" data-nav="reports" title="Reports">◧</a>
+      </nav>
+      <a class="rail-out" href="#" id="rail-logout" title="Log out">⏻</a>
+    </aside>
+
+    <!-- side panel -->
+    <aside class="side">
+      <div class="side-brand">mybrand <small>admin</small></div>
+      <div class="side-section">MENU</div>
+      <nav class="side-nav" id="side-nav">
+        <a href="#/dashboard" data-nav="dashboard">Dashboard</a>
+        <a href="#/products" data-nav="products">Products <span class="pill" id="pill-products"></span></a>
+        <a href="#/orders" data-nav="orders">Orders <span class="pill hot" id="pill-orders"></span></a>
+        <a href="#/categories" data-nav="categories">Categories</a>
+        <a href="#/collections" data-nav="collections">Collections</a>
+        <a href="#/customers" data-nav="customers">Customers</a>
+        <a href="#/inventory" data-nav="inventory">Inventory <span class="pill warn" id="pill-low"></span></a>
+        <a href="#/reports" data-nav="reports">Reports</a>
+      </nav>
+      <div class="side-card" id="add-product-card">
+        <div class="ap-circle">＋</div>
+        <strong>Add new product</strong>
+        <small>Create a product in the store</small>
+        <a class="btn-sm" href="#/products/new">CREATE</a>
+      </div>
+      <div class="mode-note" id="mode-note"></div>
+    </aside>
+
+    <!-- main -->
+    <main class="main">
+      <header class="topbar">
+        <div class="search-wrap">
+          <input id="global-search" placeholder="Search…" />
+          <kbd>⌘K</kbd>
+        </div>
+        <div class="top-right">
+          <span class="top-ic" title="Notifications">🔔</span>
+          <div class="admin-chip">
+            <div class="avatar" id="admin-avatar">A</div>
+            <div><strong id="admin-name">Admin</strong><small>Administrator</small></div>
+          </div>
+        </div>
+      </header>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+
+  <script src="/shared/api.js"></script>
+  <script src="/admin/app.js"></script>
+</body>
+</html>

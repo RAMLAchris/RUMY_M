@@ -80,7 +80,9 @@ homepage shows empty states.
 - Quantity selector capped at `min(10, stock)`.
 - **Add to bag** → `POST /api/cart/items` with `{ variantId, qty }` — the
   server re-validates product status and stock before writing.
-- **Wishlist** toggle → `POST/DELETE /api/wishlist/items` (requires login).
+- **Wishlist** toggle → `POST/DELETE /api/wishlist/items` (needs an identity —
+  obtained silently via the **open session**, see §2.7; there is no sign-in
+  page).
 - **Related products** — same category, excluding the current product.
 
 ### 2.5 Shopping bag (`#/bag`)
@@ -97,24 +99,42 @@ homepage shows empty states.
 - **Persistence:** the cart is a database row (`carts` + `cart_items`), not
   localStorage — it survives sessions, devices, and clears only when the cart is
   merged, ordered, or the item is removed.
-- **Account synchronisation:** on login/registration the guest cart is merged
-  into the account cart inside `authService.mergeGuestIntoUser()`.
+- **Account synchronisation:** whenever an identity is established — open
+  session, login, or registration — the guest cart is merged into the account
+  cart inside `authService.mergeGuestIntoUser()`.
 
 ### 2.6 Wishlist (`#/wishlist`)
 
-- `GET /api/wishlist` — created lazily on registration (`wishlists` row).
+- `GET /api/wishlist` — created lazily with your session (`wishlists` row).
 - Add/remove from cards, PDP, and bag ("move to wishlist").
 - Items are **product cards** read from `products` — if a product is deleted the
   FK cascade removes the wishlist line.
 
-### 2.7 Customer accounts (`#/account`)
+### 2.7 Open sessions & customer accounts (`#/account`)
 
-- **Register** `POST /api/auth/register` — validates name/email/password (≥ 8
-  chars), stores `bcrypt` hash, creates the wishlist, merges any guest bag,
-  returns a JWT (also set as an httpOnly cookie).
-- **Login / logout** `POST /api/auth/login`, `POST /api/auth/logout`.
+> **The storefront has no sign-in page.** Nothing on the customer website ever
+> asks for an email or password. Identity — needed only for wishlist,
+> checkout, orders and the account page — is provisioned automatically.
+
+- **Open session** `POST /api/auth/open-session` — called by the frontend the
+  first time a visitor performs an identity-requiring action (concurrent calls
+  are coalesced client-side). The server:
+  1. creates a lightweight guest account (`Guest XXXX`,
+     `open-<random>@mybrand.local`, a random bcrypt-hashed password that is
+     never used, `role='customer'`),
+  2. creates the wishlist row and merges the anonymous bag
+     (`mergeGuestIntoUser`),
+  3. signs a JWT into the httpOnly cookie and returns the user.
+  The visitor sees one small toast — no forms, no page. The account page
+  explains it: *"This is an open session — no sign-in was needed."*
+- **Register / login / logout** — `POST /api/auth/register`,
+  `POST /api/auth/login`, `POST /api/auth/logout` remain fully implemented
+  (used by API clients, the test suites, and any future "claim this account"
+  flow), but **no UI on the storefront links to them**. The admin panel's login
+  uses `POST /api/auth/login` and is unchanged.
 - **Profile** `PUT /api/account/profile` — name/phone always; password change
-  requires the current password (verified with bcrypt before update).
+  (hidden for open-session users) requires the current password verified with
+  bcrypt.
 - **Addresses** — full CRUD under `/api/addresses`, ownership enforced in the
   repository (`WHERE id = ? AND user_id = ?`), one default per customer.
 - **Orders** `GET /api/orders/my` + `GET /api/orders/my/:id` with per-order
@@ -402,23 +422,35 @@ rejected, failed payment → restock + cancelled + bag restored.*
 *Verified: pending→processing→shipped→delivered, illegal transition rejected,
 customer sees each status, refund restocks inventory.*
 
-### Scenario F — Customer registers
+### Scenario F — Customer identity (open session — the default path)
 
-1. `POST /api/auth/register { name, email, password }` (+ guest cookie).
-2. Server validates, bcrypt-hashes (`bcrypt.hashSync(pw, 10)`), inserts into
-   `users` (`role='customer'`), creates the `wishlists` row, merges the guest
-   cart (`carts` row re-keyed to `user_id` / items merged), issues the JWT.
-3. Subsequent requests carry the httpOnly cookie → `attachIdentity` resolves
-   `req.user` → the account's bag, wishlist, addresses and orders are all
-   foreign-keyed to `users.id`:
+The storefront never shows a sign-in page, so identity is created on demand:
+
+1. Anonymous visitor browses and fills the bag (works with only the
+   `mybrand_guest` cookie — no account exists yet).
+2. Visitor opens the wishlist / checkout / orders / account → frontend calls
+   `POST /api/auth/open-session` exactly once (concurrent triggers share one
+   in-flight promise).
+3. Server provisions a guest user (`open-<random>@mybrand.local`, random
+   bcrypt password, `role='customer'`), creates the wishlist, **merges the
+   guest bag** into the new account cart, and returns the JWT as an httpOnly
+   cookie.
+4. Everything now keys off `users.id`:
    - `carts.user_id → users.id`
    - `wishlists.user_id → users.id`
    - `addresses.user_id → users.id`
    - `orders.user_id → users.id`
-4. Log out → cookie cleared; log in anywhere → same rows are read back.
+5. Checkout, address book and order history work exactly as they would for a
+   registered customer.
 
-*Verified: register/login/me, guest bag persists, merges into account on
-login.*
+**Registration/login still exist** (`POST /api/auth/register`,
+`POST /api/auth/login`) for API clients and tests — the same flow as before:
+validate → bcrypt hash → insert `users` → create wishlist → merge guest cart →
+JWT. The storefront simply doesn't link to them any more, and the admin panel
+keeps its dedicated login.
+
+*Verified: open session → address → wishlist → bag → successful checkout with
+no credentials; register/login/me; guest bag persists and merges.*
 
 ---
 
@@ -615,8 +647,9 @@ Conventions: JSON only; success `{ success: true, data }`; failure
 | Method | URL | Purpose | Access | Request → Response | DB ops |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/health` | mode/payment info | public | → `{ mode, payment_provider }` | none |
-| POST | `/api/auth/register` | create account | public | `{name,email,password}` → `{user,token}` | INSERT users, wishlists, cart merge |
-| POST | `/api/auth/login` | sign in | public | `{email,password}` → `{user,token}` | SELECT users, cart merge |
+| POST | `/api/auth/open-session` | **auto guest identity (storefront default)** | public | → `{user,token,open:true}` (sets cookie) | INSERT users (guest), wishlists, cart merge |
+| POST | `/api/auth/register` | create account (API/tests; no UI link) | public | `{name,email,password}` → `{user,token}` | INSERT users, wishlists, cart merge |
+| POST | `/api/auth/login` | sign in (admin panel + API/tests) | public | `{email,password}` → `{user,token}` | SELECT users, cart merge |
 | POST | `/api/auth/logout` | clear session | public | → `{message}` | none |
 | GET | `/api/auth/me` | current user | auth | → `{user}` | SELECT users |
 | PUT | `/api/account/profile` | update profile | auth | `{name?,phone?,current_password?,new_password?}` → `{user}` | UPDATE users |
@@ -686,6 +719,7 @@ Conventions: JSON only; success `{ success: true, data }`; failure
 | **Password exposure** | bcrypt hashes (`cost 10`); list queries select explicit safe columns; detail responses pass through a field allow-list (`publicUser()`); no endpoint ever returns `password_hash`. |
 | **Inconsistent records** | Multi-step writes use transactions with rollback; inventory changes always write `inventory_movements`; order money fields are immutable after creation. |
 | **Disabled accounts** | Login returns 403 for `status = 'disabled'`. |
+| **Open (sign-in-free) storefront** | `POST /api/auth/open-session` only ever creates a `role='customer'` guest with an unguessable random password and an email in the reserved `@mybrand.local` domain — it can never yield admin rights. Admin routes still demand a real admin login (`requireAdmin`). |
 | **Upload abuse** | multer: images only (mime allow-list), 5 MB cap, randomised filenames; served from a dedicated static mount. |
 | **Secrets** | All secrets in `.env` (git-ignored); `.env.example` documents each variable; Stripe keys never reach the browser. |
 
@@ -793,7 +827,8 @@ Both suites pass against **MySQL** (verified) and against **demo mode**.
 ### 10.3 Manual end-to-end walkthrough
 
 1. `npm start` → open `/` — browse, filter, open a product, add to bag as a
-   guest, register, watch the bag merge.
+   guest. There is no sign-in page: open the wishlist or checkout and an
+   open-session toast appears while your bag is merged automatically.
 2. Open `/admin` in a second window, log in as the admin — create a product
    with 2 variants and an image; switch to the storefront: it's there.
 3. Buy it as the customer (simulate a declined card first — bag is restored,

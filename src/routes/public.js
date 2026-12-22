@@ -15,6 +15,7 @@ router.post('/auth/register', validate({
   name: ['required', { max: 120 }], email: ['required', 'email'], password: ['required', { max: 100 }],
 }), auth.register);
 router.post('/auth/login', validate({ email: ['required', 'email'], password: 'required' }), auth.login);
+router.post('/auth/open-session', auth.openSession); // open storefront — no sign-in page
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', requireAuth, auth.me);
 router.put('/account/profile', requireAuth, validate({ name: [{ max: 120 }] }), auth.updateProfile);

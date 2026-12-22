@@ -32,44 +32,44 @@ async function refreshSession() {
   renderAuthAffordance();
 }
 
+/** Open-session users are auto-created (email @mybrand.local) — no password. */
+const isOpenUser = (u) => !!u && /@mybrand\.local$/.test(u.email || '');
+
 function renderAuthAffordance() {
   const el = document.getElementById('promo-auth');
-  if (state.user) {
+  if (state.user && !isOpenUser(state.user)) {
     el.textContent = `Hi, ${state.user.name.split(' ')[0]} — My account`;
-    el.onclick = () => { location.hash = '#/account'; };
   } else {
-    el.textContent = 'Sign in / Create account';
-    el.onclick = () => openAuth();
+    el.textContent = 'My account';
   }
+  el.onclick = () => { location.hash = '#/account'; };
 }
 
-/* ------------------------------------------------ auth modal */
-function openAuth(tab = 'login') {
-  const m = document.getElementById('auth-modal');
-  m.hidden = false;
-  switchAuthTab(tab);
-}
-function closeAuth() { document.getElementById('auth-modal').hidden = true; }
-function switchAuthTab(tab) {
-  UI.qsa('.auth-tabs .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  document.getElementById('login-form').hidden = tab !== 'login';
-  document.getElementById('register-form').hidden = tab !== 'register';
-}
-async function handleAuth(form, kind) {
-  const errEl = form.querySelector('[data-error]');
-  errEl.textContent = '';
-  const body = Object.fromEntries(new FormData(form).entries());
-  try {
-    const d = kind === 'login' ? await API.post('/api/auth/login', body) : await API.post('/api/auth/register', body);
-    state.user = d.user;
-    closeAuth();
-    form.reset();
-    UI.toast(kind === 'login' ? `Welcome back, ${d.user.name.split(' ')[0]}!` : 'Account created — welcome to My Brand!');
-    await refreshSession();
-    router();
-  } catch (e) {
-    errEl.textContent = e.details ? Object.values(e.details)[0] : e.message;
+/* ------------------------------------------- open session (no sign-in) ---
+   The storefront has no sign-in page. Anything that needs an identity
+   (wishlist, checkout, orders, account) silently requests a ready-made
+   session from POST /api/auth/open-session; the server provisions a guest
+   account, merges the anonymous bag and returns an httpOnly JWT cookie. */
+let openSessionPromise = null;
+function ensureOpenSession() {
+  if (state.user) return Promise.resolve(state.user);
+  if (!openSessionPromise) {
+    openSessionPromise = (async () => {
+      try {
+        const d = await API.post('/api/auth/open-session');
+        state.user = d.user;
+        await refreshSession();
+        UI.toast('Open session ready — no sign-in needed.');
+        return state.user;
+      } catch (e) {
+        UI.toast(e.message, 'err');
+        return null;
+      } finally {
+        openSessionPromise = null;
+      }
+    })();
   }
+  return openSessionPromise;
 }
 
 /* ------------------------------------------------ utilities */
@@ -102,7 +102,7 @@ function productCard(p) {
 function bindCardActions(root) {
   UI.qsa('[data-wish]', root).forEach((btn) => btn.addEventListener('click', async (e) => {
     e.preventDefault(); e.stopPropagation();
-    if (!state.user) return openAuth();
+    if (!(await ensureOpenSession())) return;
     const id = Number(btn.dataset.wish);
     try {
       if (state.wishlistIds.has(id)) {
@@ -415,7 +415,7 @@ async function viewProduct(slug) {
       } catch (e) { UI.toast(e.message, 'err'); }
     });
     document.getElementById('add-wish').addEventListener('click', async () => {
-      if (!state.user) return openAuth();
+      if (!(await ensureOpenSession())) return;
       try {
         if (state.wishlistIds.has(p.id)) {
           const d2 = await API.del(`/api/wishlist/items/${p.id}`);
@@ -499,7 +499,7 @@ async function viewBag() {
     row.querySelector('[data-dec]').addEventListener('click', () => mutate(() => API.patch(`/api/cart/items/${vid}`, { qty: item.qty - 1 })));
     row.querySelector('[data-remove]').addEventListener('click', () => mutate(() => API.del(`/api/cart/items/${vid}`)));
     row.querySelector('[data-move]').addEventListener('click', async () => {
-      if (!state.user) return openAuth();
+      if (!(await ensureOpenSession())) return;
       try {
         await API.post('/api/wishlist/items', { productId: item.product_id });
         state.wishlistIds.add(item.product_id);
@@ -513,7 +513,7 @@ async function viewBag() {
 
 /* -------------------------------------------------- wishlist */
 async function viewWishlist() {
-  if (!state.user) { openAuth(); $view().innerHTML = '<div class="page empty"><h3>Sign in to see your wishlist</h3></div>'; return; }
+  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
   $view().innerHTML = `<div class="page"><h1>Wishlist</h1>${skeletonGrid(4)}</div>`;
   try {
     const d = await API.get('/api/wishlist');
@@ -529,7 +529,7 @@ async function viewWishlist() {
 
 /* -------------------------------------------------- checkout */
 async function viewCheckout() {
-  if (!state.user) { openAuth(); $view().innerHTML = '<div class="page empty"><h3>Sign in to check out</h3><p>Accounts keep your orders and addresses safe.</p></div>'; return; }
+  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
   $view().innerHTML = '<div class="page"><h1>Checkout</h1><div class="skeleton" style="height:360px"></div></div>';
   let s;
   try { s = await API.get('/api/checkout/summary'); }
@@ -669,7 +669,7 @@ async function viewOrderDone(d) {
 const ORDER_STEPS = ['pending', 'processing', 'shipped', 'delivered'];
 
 async function viewOrders() {
-  if (!state.user) { openAuth(); $view().innerHTML = '<div class="page empty"><h3>Sign in to see your orders</h3></div>'; return; }
+  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
   $view().innerHTML = '<div class="page"><h1>My Orders</h1><div class="skeleton" style="height:220px"></div></div>';
   try {
     const d = await API.get('/api/orders/my');
@@ -695,7 +695,7 @@ async function viewOrders() {
 }
 
 async function viewOrder(id) {
-  if (!state.user) { openAuth(); return; }
+  if (!(await ensureOpenSession())) return;
   $view().innerHTML = '<div class="page"><div class="skeleton" style="height:300px"></div></div>';
   let o;
   try { o = (await API.get(`/api/orders/my/${id}`)).order; }
@@ -741,7 +741,7 @@ async function viewOrder(id) {
 
 /* -------------------------------------------------- account */
 async function viewAccount(tab = 'profile') {
-  if (!state.user) { openAuth(); $view().innerHTML = '<div class="page empty"><h3>Sign in to manage your account</h3></div>'; return; }
+  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
   $view().innerHTML = `
     <div class="page">
       <h1>My Account</h1>
@@ -766,18 +766,21 @@ async function viewAccount(tab = 'profile') {
   if (tab === 'wishlist') { location.hash = '#/wishlist'; return; }
 
   if (tab === 'profile') {
+    const open = isOpenUser(state.user);
     body.innerHTML = `
       <div class="panel">
         <h3>Profile details</h3>
+        ${open ? '<div class="notice">This is an <strong>open session</strong> — no sign-in was needed. Your bag, wishlist and orders are kept on this account automatically.</div>' : ''}
         <form id="prof-form" class="form-grid">
           <label class="field">Name<input name="name" required value="${esc(state.user.name)}"/></label>
           <label class="field">Email<input value="${esc(state.user.email)}" disabled/></label>
           <label class="field">Phone<input name="phone" value="${esc(state.user.phone || '')}"/></label>
+          ${open ? '' : `
           <div class="full" style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;margin-top:6px">
             <strong style="font-size:13px">CHANGE PASSWORD</strong>
           </div>
           <label class="field">Current password<input type="password" name="current_password" autocomplete="current-password"/></label>
-          <label class="field">New password<input type="password" name="new_password" autocomplete="new-password"/></label>
+          <label class="field">New password<input type="password" name="new_password" autocomplete="new-password"/></label>`}
           <p class="form-error full" data-error style="grid-column:1/-1"></p>
           <button class="btn btn-dark" type="submit" style="grid-column:1/-1">SAVE CHANGES</button>
         </form>
@@ -861,7 +864,7 @@ async function doLogout() {
   try { await API.post('/api/auth/logout'); } catch (_) { /* ignore */ }
   state.user = null;
   await refreshSession();
-  UI.toast('Logged out');
+  UI.toast('Signed out — browsing openly again.');
   location.hash = '#/';
   router();
 }
@@ -916,12 +919,7 @@ async function router() {
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('year').textContent = new Date().getFullYear();
 
-  // auth modal wiring
-  UI.qsa('.auth-tabs .tab').forEach((b) => b.addEventListener('click', () => switchAuthTab(b.dataset.tab)));
-  document.querySelector('#auth-modal [data-close]').addEventListener('click', closeAuth);
-  document.getElementById('auth-modal').addEventListener('click', (e) => { if (e.target.id === 'auth-modal') closeAuth(); });
-  document.getElementById('login-form').addEventListener('submit', (e) => { e.preventDefault(); handleAuth(e.target, 'login'); });
-  document.getElementById('register-form').addEventListener('submit', (e) => { e.preventDefault(); handleAuth(e.target, 'register'); });
+  // no sign-in page: identity (when needed) comes from the open-session API
 
   // header wiring
   document.getElementById('menu-toggle').addEventListener('click', () => document.getElementById('main-nav').classList.toggle('open'));

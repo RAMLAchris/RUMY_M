@@ -50,6 +50,34 @@ async function login({ email, password, guestKey }) {
   return { user: publicUser(user), token: sign(user) };
 }
 
+/**
+ * OPEN SESSION — the storefront no longer shows a sign-in page. When a visitor
+ * performs an action that needs an identity (wishlist, checkout, orders,
+ * account), the client calls this endpoint and receives a ready-made session:
+ * a lightweight guest account + JWT cookie + merged guest bag. Register/login
+ * endpoints still exist (API clients, tests, admin), but nobody is forced
+ * through them on the customer website.
+ */
+async function openSession({ guestKey, attempt = 0 }) {
+  const repo = getRepo();
+  const rand = require('crypto').randomBytes(6).toString('hex');
+  let user;
+  try {
+    user = await repo.createUser({
+      name: `Guest ${rand.slice(0, 4).toUpperCase()}`,
+      email: `open-${rand}@mybrand.local`,
+      password_hash: bcrypt.hashSync(require('crypto').randomBytes(24).toString('hex'), 10),
+      phone: null, role: 'customer',
+    });
+  } catch (err) {
+    if (err && err.status === 409 && attempt < 2) return openSession({ guestKey, attempt: attempt + 1 });
+    throw err;
+  }
+  await repo.getOrCreateWishlist(user.id);
+  await mergeGuestIntoUser(repo, user.id, guestKey);
+  return { user: publicUser(user), token: sign(user), open: true };
+}
+
 async function me(userId) {
   const repo = getRepo();
   const user = await repo.findUserById(userId);
@@ -79,4 +107,4 @@ async function updateProfile(userId, { name, phone, current_password, new_passwo
   return publicUser(updated);
 }
 
-module.exports = { register, login, me, updateProfile, publicUser, mergeGuestIntoUser };
+module.exports = { register, login, openSession, me, updateProfile, publicUser, mergeGuestIntoUser };

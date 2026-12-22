@@ -34,12 +34,18 @@ npm start
 | Admin panel | http://localhost:3000/admin |
 | API health  | http://localhost:3000/api/health |
 
-**Demo logins** (created by the seeder):
+> **Open access:** the customer website has **no sign-in page**. Browsing, the
+> bag, wishlist, checkout, orders and the account all work immediately — the
+> first action that needs an identity silently creates an *open session*
+> (`POST /api/auth/open-session` → guest account + httpOnly cookie). The admin
+> panel keeps its dedicated login.
+
+**Admin login** (created by the seeder — required only for `/admin`):
 
 | Role | Email | Password |
 | ---- | ----- | -------- |
 | Admin | `admin@mybrand.com` | `Admin123!` |
-| Customer | `customer@mybrand.com` | `Customer123!` |
+| Customer (API/tests) | `customer@mybrand.com` | `Customer123!` |
 
 > The UI shows a yellow **DEMO MODE** banner whenever the server is running
 > without MySQL. `/api/health` reports `mode: "mysql"` or `mode: "demo"`.
@@ -52,14 +58,14 @@ npm test
 
 Boots the server on a scratch port and runs two suites:
 
-- **API suite** (`tests/smoke.js`, 59 checks) — exercises the six integration
+- **API suite** (`tests/smoke.js`, 67 checks) — exercises the integration
   scenarios end-to-end: admin creates/updates a product → storefront reflects it,
   stock adjustments, checkout with success/pending/failed payments, order-status
-  workflow visible to the customer, registration + guest-cart merge, RBAC and
-  order-isolation checks.
-- **UI suite** (`tests/ui-smoke.js`, 18 checks) — executes the real storefront
-  and admin JavaScript inside jsdom against the live server, failing on any
-  runtime error.
+  workflow visible to the customer, open-session purchase with **no sign-in**,
+  registration + guest-cart merge, RBAC and order-isolation checks.
+- **UI suite** (`tests/ui-smoke.js`, 20 checks) — executes the real storefront
+  and admin JavaScript inside jsdom against the live server (including the
+  silent open-session flow), failing on any runtime error.
 
 ## Repository layout
 
@@ -111,6 +117,8 @@ progressive development plan.
 - bcrypt password hashes (never plaintext, never returned by any endpoint)
 - JWT in **httpOnly** cookies — tokens are unreachable by JavaScript
 - Role-based access control: every `/api/admin/*` route sits behind `requireAdmin`
+- Open storefront sessions can only ever mint `role='customer'` guests (random
+  password, reserved `@mybrand.local` domain) — never admin rights
 - All SQL uses bound parameters (prepared statements) — no string concatenation
 - Prices/totals are always computed server-side from the database
 - Stock decrements are conditional (`UPDATE … WHERE stock >= ?`) inside a

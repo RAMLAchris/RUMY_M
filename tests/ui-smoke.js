@@ -75,6 +75,8 @@ async function loadPage(path, label) {
   check('home renders hero + new arrivals from API', !!ok, JSON.stringify(errors).slice(0, 400));
   check('home: no JS errors', errors.length === 0, JSON.stringify(errors).slice(0, 400));
   check('home: category rail loaded', !!doc.querySelector('#cat-rail .cat-card img'));
+  check('storefront has NO sign-in page/modal',
+    !doc.getElementById('auth-modal') && !/Sign in\s*\/\s*Create account/i.test(doc.body.textContent));
   // banner must appear in DEMO mode and be absent when MySQL is configured
   const health = await (await fetch(BASE + '/api/health')).json();
   if (health.data.mode === 'demo') check('demo banner visible (demo mode)', !!doc.getElementById('mode-banner'));
@@ -93,6 +95,14 @@ async function loadPage(path, label) {
   ok = await waitFor(() => doc.querySelector('.pdp-info h1'));
   check('product detail renders', !!ok && doc.querySelector('.pdp-info h1').textContent.length > 2, JSON.stringify(errors).slice(0, 300));
   check('product detail: size swatches', doc.querySelectorAll('[data-size]').length > 0);
+
+  // anonymous visitor opens the wishlist → open session must kick in silently
+  dom.window.location.hash = '#/wishlist';
+  ok = await waitFor(() => {
+    const h = doc.querySelector('#view .empty h3');
+    return h && /wishlist is empty/i.test(h.textContent);
+  });
+  check('anonymous wishlist opens via silent open session', !!ok, JSON.stringify(errors).slice(0, 300));
   check('storefront: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 500));
   dom.window.close();
 

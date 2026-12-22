@@ -179,6 +179,33 @@ const check = (name, cond, extra = '') => {
   r = await req('DELETE', `/api/cart/items/${gVariant.id}`, { jar: guest });
   check('cleanup merged item', r.status === 200 && r.json.data.cart.count === 0);
 
+  console.log('— F3: open session — full purchase with NO sign-in —');
+  const open = makeJar(); // a brand-new visitor who never saw a login page
+  r = await req('POST', '/api/auth/open-session', { jar: open });
+  check('open session provisioned without credentials',
+    r.status === 201 && r.json.data.user.role === 'customer' && /@mybrand\.local$/.test(r.json.data.user.email),
+    JSON.stringify(r.json).slice(0, 160));
+  r = await req('GET', '/api/auth/me', { jar: open });
+  check('session recognized on later requests', r.status === 200);
+  r = await req('POST', '/api/addresses', { jar: open, body: { full_name: 'Open Shopper', street: '55 Open Street', city: 'Nairobi', country: 'Kenya' } });
+  check('address book works on an open session', r.status === 201);
+  const openAddressId = r.json.data.address.id;
+  r = await req('POST', '/api/wishlist/items', { jar: open, body: { productId: gProduct.id } });
+  check('wishlist works on an open session', r.status === 201);
+  await req('DELETE', `/api/wishlist/items/${gProduct.id}`, { jar: open });
+  const openVariant = gProduct.variants.find((v) => v.stock > 3) || gProduct.variants[0];
+  r = await req('POST', '/api/cart/items', { jar: open, body: { variantId: openVariant.id, qty: 1 } });
+  check('bag works on an open session', r.status === 201);
+  r = await req('POST', '/api/checkout', { jar: open, body: { addressId: openAddressId, shippingMethod: 'standard', payment: { simulate: 'success' } } });
+  check('checkout completes with NO sign-in',
+    r.status === 201 && r.json.data.payment_status === 'paid' && r.json.data.ok === true,
+    JSON.stringify(r.json).slice(0, 160));
+  const openOrderNo = r.json.data.order.order_number;
+  r = await req('GET', '/api/orders/my', { jar: open });
+  check('order visible to the open session', r.status === 200 && r.json.data.rows.some((o) => o.order_number === openOrderNo));
+  r = await req('POST', '/api/auth/login', { jar: makeJar(), body: { email: 'admin@mybrand.com', password: 'Admin123!' } });
+  check('admin login still requires credentials', r.status === 200);
+
   console.log('— E: admin order workflow —');
   r = await req('GET', '/api/admin/orders?q=' + orderNo, { jar: adm });
   check('admin sees customer order (Scenario D: admin view)', r.json.data.rows.some((o) => o.order_number === orderNo));

@@ -18,6 +18,13 @@ const login = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { user, token } });
 });
 
+/** Auto-provisioned session for the open (sign-in-free) storefront. */
+const openSession = asyncHandler(async (req, res) => {
+  const { user, token } = await authService.openSession({ guestKey: req.guestKey });
+  setAuthCookie(res, token);
+  res.status(201).json({ success: true, data: { user, token, open: true } });
+});
+
 const logout = asyncHandler(async (req, res) => {
   res.clearCookie(COOKIE, { path: '/' });
   res.json({ success: true, data: { message: 'Logged out.' } });
@@ -33,4 +40,4 @@ const updateProfile = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { user } });
 });
 
-module.exports = { register, login, logout, me, updateProfile };
+module.exports = { register, login, openSession, logout, me, updateProfile };

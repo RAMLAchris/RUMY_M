@@ -1,0 +1,146 @@
+'use strict';
+/**
+ * Frontend smoke test — executes the real storefront & admin JavaScript in
+ * jsdom against the running server, so runtime errors in the UI fail CI:
+ *   node tests/ui-smoke.js
+ */
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const BASE = process.env.BASE || 'http://localhost:3000';
+let pass = 0; let fail = 0;
+const check = (name, cond, extra = '') => {
+  if (cond) { pass++; console.log(`  ✓ ${name}`); }
+  else { fail++; console.log(`  ✗ ${name} ${extra}`); }
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, timeout = 8000, every = 120) {
+  const t0 = Date.now();
+  for (;;) {
+    try { const v = fn(); if (v) return v; } catch (_) { /* keep polling */ }
+    if (Date.now() - t0 > timeout) return null;
+    await sleep(every);
+  }
+}
+
+// Minimal shared cookie jar — Node's fetch has no cookie store, but the app
+// sessions rely on the httpOnly cookie the server sets.
+const cookies = {};
+async function bridgedFetch(url, opts = {}) {
+  const headers = new Headers(opts.headers || {});
+  const cookieStr = Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; ');
+  if (cookieStr) headers.set('Cookie', cookieStr);
+  const res = await fetch(new URL(url, BASE), { ...opts, headers });
+  for (const c of (res.headers.getSetCookie ? res.headers.getSetCookie() : [])) {
+    const [kv] = c.split(';');
+    const i = kv.indexOf('=');
+    const name = kv.slice(0, i).trim();
+    const value = kv.slice(i + 1).trim();
+    if (!value || /max-age=0/i.test(c)) delete cookies[name];
+    else cookies[name] = value;
+  }
+  return res;
+}
+
+async function loadPage(path, label) {
+  const errors = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => errors.push(String(e.message || e)));
+  vc.on('error', (...args) => errors.push(args.join(' ')));
+  const dom = await JSDOM.fromURL(BASE + path, {
+    runScripts: 'dangerously',
+    resources: 'usable',
+    pretendToBeVisual: true,
+    virtualConsole: vc,
+    beforeParse(window) {
+      // jsdom lacks fetch → bridge to Node's fetch with cookie jar
+      window.fetch = (url, opts) => bridgedFetch(url, opts || {});
+      window.confirm = () => true;
+      window.scrollTo = () => {};
+      window.addEventListener('error', (e) => errors.push(String(e.message)));
+    },
+  });
+  await new Promise((resolve) => {
+    if (dom.window.document.readyState === 'complete') resolve();
+    else dom.window.addEventListener('load', resolve);
+    setTimeout(resolve, 6000);
+  });
+  return { dom, errors, label };
+}
+
+(async () => {
+  console.log('— storefront —');
+  let { dom, errors } = await loadPage('/', 'home');
+  let doc = dom.window.document;
+  let ok = await waitFor(() => doc.querySelector('#new-grid .grid .card'));
+  check('home renders hero + new arrivals from API', !!ok, JSON.stringify(errors).slice(0, 400));
+  check('home: no JS errors', errors.length === 0, JSON.stringify(errors).slice(0, 400));
+  check('home: category rail loaded', !!doc.querySelector('#cat-rail .cat-card img'));
+  check('storefront has NO sign-in page/modal',
+    !doc.getElementById('auth-modal') && !/Sign in\s*\/\s*Create account/i.test(doc.body.textContent));
+  // banner must appear in DEMO mode and be absent when MySQL is configured
+  const health = await (await fetch(BASE + '/api/health')).json();
+  if (health.data.mode === 'demo') check('demo banner visible (demo mode)', !!doc.getElementById('mode-banner'));
+  else check('no demo banner in mysql mode', !doc.getElementById('mode-banner'));
+
+  // navigate to shop
+  dom.window.location.hash = '#/shop?category=women';
+  ok = await waitFor(() => doc.querySelector('#results .grid .card'));
+  check('shop page lists products with filters', !!ok, JSON.stringify(errors).slice(0, 300));
+  check('shop: filter sidebar present', !!doc.getElementById('f-cats'));
+
+  // product detail
+  const firstCard = doc.querySelector('#results .card');
+  const slug = firstCard && firstCard.dataset.slug;
+  dom.window.location.hash = `#/product/${slug}`;
+  ok = await waitFor(() => doc.querySelector('.pdp-info h1'));
+  check('product detail renders', !!ok && doc.querySelector('.pdp-info h1').textContent.length > 2, JSON.stringify(errors).slice(0, 300));
+  check('product detail: size swatches', doc.querySelectorAll('[data-size]').length > 0);
+
+  // anonymous visitor opens the wishlist → open session must kick in silently
+  dom.window.location.hash = '#/wishlist';
+  ok = await waitFor(() => {
+    const h = doc.querySelector('#view .empty h3');
+    return h && /wishlist is empty/i.test(h.textContent);
+  });
+  check('anonymous wishlist opens via silent open session', !!ok, JSON.stringify(errors).slice(0, 300));
+  check('storefront: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 500));
+  dom.window.close();
+
+  console.log('— admin panel —');
+  ({ dom, errors } = await loadPage('/admin', 'admin'));
+  doc = dom.window.document;
+  ok = await waitFor(() => !doc.getElementById('login-screen').hidden);
+  check('admin shows login when logged out', !!ok, JSON.stringify(errors).slice(0, 300));
+
+  // log in through the real form
+  const form = doc.getElementById('login-form');
+  form.querySelector('[name="email"]').value = 'admin@mybrand.com';
+  form.querySelector('[name="password"]').value = 'Admin123!';
+  form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  ok = await waitFor(() => doc.querySelector('.kpi .k-value'));
+  check('admin dashboard loads KPIs after login', !!ok, JSON.stringify(errors).slice(0, 400));
+  check('admin: sales chart bars rendered', doc.querySelectorAll('.chart .bar').length > 0);
+  check('admin: recent orders table', !!doc.querySelector('#recent-orders table'));
+
+  dom.window.location.hash = '#/products';
+  ok = await waitFor(() => doc.querySelector('#p-table table'));
+  check('admin products table loads', !!ok, JSON.stringify(errors).slice(0, 300));
+
+  dom.window.location.hash = '#/orders';
+  ok = await waitFor(() => doc.querySelector('#o-table table'));
+  check('admin orders table loads', !!ok, JSON.stringify(errors).slice(0, 300));
+
+  dom.window.location.hash = '#/inventory';
+  ok = await waitFor(() => doc.querySelector('#i-table table'));
+  check('admin inventory table loads', !!ok, JSON.stringify(errors).slice(0, 300));
+
+  dom.window.location.hash = '#/reports';
+  ok = await waitFor(() => doc.querySelector('#rep-body .kpi .k-value'));
+  check('admin reports load', !!ok, JSON.stringify(errors).slice(0, 300));
+
+  check('admin: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 600));
+  dom.window.close();
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error('UI SMOKE CRASH:', e); process.exit(1); });

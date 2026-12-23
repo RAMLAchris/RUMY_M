@@ -77,6 +77,9 @@ async function loadPage(path, label) {
   check('home: category rail loaded', !!doc.querySelector('#cat-rail .cat-card img'));
   check('storefront has NO sign-in page/modal',
     !doc.getElementById('auth-modal') && !/Sign in\s*\/\s*Create account/i.test(doc.body.textContent));
+  check('search drawer hidden by CSS (computed display none)',
+    dom.window.getComputedStyle(doc.getElementById('search-drawer')).display === 'none',
+    `got ${dom.window.getComputedStyle(doc.getElementById('search-drawer')).display}`);
   // demo mode was removed: the banner must never appear
   const health = await (await fetch(BASE + '/api/health')).json();
   check('health reports a real database mode', health.data.mode === 'mysql' || health.data.mode === 'postgres',
@@ -115,6 +118,15 @@ async function loadPage(path, label) {
   check('login screen stays hidden in open mode', doc.getElementById('login-screen').hidden);
   check('logout hidden while the panel is open', doc.getElementById('rail-logout').style.display === 'none');
   check('open-mode notice shown in sidebar', /login disabled/i.test(doc.getElementById('mode-note').textContent));
+  // CSS must actually hide it — the `hidden` attribute alone loses to display
+  // rules (.login-screen { display:flex }), which once left the login page
+  // painted behind the dashboard. getComputedStyle applies the cascade.
+  check('login-screen truly hidden by CSS (computed display none)',
+    dom.window.getComputedStyle(doc.getElementById('login-screen')).display === 'none',
+    `got ${dom.window.getComputedStyle(doc.getElementById('login-screen')).display}`);
+  check('shell truly visible by CSS (computed display not none)',
+    dom.window.getComputedStyle(doc.getElementById('shell')).display !== 'none',
+    `got ${dom.window.getComputedStyle(doc.getElementById('shell')).display}`);
   check('admin: sales chart bars rendered', doc.querySelectorAll('.chart .bar').length > 0);
   check('admin: recent orders table', !!doc.querySelector('#recent-orders table'));
 

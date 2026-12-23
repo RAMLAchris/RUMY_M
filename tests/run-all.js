@@ -55,6 +55,8 @@ function run(suite) {
     failed += await run('smoke.js');
     console.log('\n===== UI suite (jsdom) =====');
     failed += await run('ui-smoke.js');
+    console.log('\n===== Admin gate (strict vs open) =====');
+    failed += await run('admin-gate.js');
   } finally {
     server.kill('SIGTERM');
   }

@@ -18,6 +18,9 @@ router.get('/health', async (req, res) => {
     // initialisation fell back, if it did.
     pg_enabled: config.pgEnabled,
     db_error: lastError(),
+    // TEMPORARY: admin panel open (no login) until ADMIN_OPEN=false is set —
+    // the admin UI reads this flag to decide between open mode and login.
+    admin_open: config.adminOpen,
     time: new Date().toISOString(),
   };
   // /api/health?probe=1 → phase-timed connection probe (dns/tcp/tls) for

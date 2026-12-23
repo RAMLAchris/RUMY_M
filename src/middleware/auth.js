@@ -57,8 +57,20 @@ function requireAuth(req, res, next) {
   next();
 }
 
-/** 401 if anonymous, 403 if logged in but not an admin. */
+/**
+ * TEMPORARY open mode (user request): while `ADMIN_OPEN` is not `false`,
+ * /api/admin/* is reachable without an admin login — anonymous and
+ * non-admin requests get a synthetic admin identity (the seeded admin,
+ * id 1) so audit columns (updated_by / adjusted_by) stay valid.
+ * Re-enable strict behaviour with ADMIN_OPEN=false (see admin-gate tests).
+ */
+const OPEN_ADMIN = { id: 1, role: 'admin', email: 'admin@mybrand.com', name: 'Admin' };
+
 function requireAdmin(req, res, next) {
+  if (config.adminOpen) {
+    if (!req.user || req.user.role !== 'admin') req.user = { ...OPEN_ADMIN };
+    return next();
+  }
   if (!req.user) return next(httpError(401, 'Admin login required.'));
   if (req.user.role !== 'admin') return next(httpError(403, 'Administrator access only.'));
   next();

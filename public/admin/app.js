@@ -23,7 +23,22 @@ const NEXT_ACTIONS = {
 };
 
 /* ------------------------------------------------ auth */
+// TEMPORARY (user request): the panel opens without login while admin
+// authentication is reworked. /api/health reports admin_open — when it is
+// false the original login flow below runs unchanged (re-enable: set
+// ADMIN_OPEN=false on the server).
+let OPEN_ADMIN = false;
+
 async function boot() {
+  try {
+    const h = await API.get('/api/health');
+    if (h.admin_open) {
+      OPEN_ADMIN = true;
+      ADMIN = { id: 1, name: 'Admin', email: 'admin@mybrand.com', role: 'admin' };
+      enterApp();
+      return;
+    }
+  } catch (_) { /* health unreachable → fall through to the login flow */ }
   try {
     const d = await API.get('/api/auth/me');
     if (d.user.role !== 'admin') throw Object.assign(new Error('not admin'), { status: 403 });
@@ -60,12 +75,22 @@ function enterApp() {
   document.getElementById('shell').hidden = false;
   document.getElementById('admin-name').textContent = ADMIN.name;
   document.getElementById('admin-avatar').textContent = (ADMIN.name || 'A')[0].toUpperCase();
-  document.getElementById('rail-logout').onclick = async (e) => {
-    e.preventDefault();
-    await API.post('/api/auth/logout').catch(() => {});
-    ADMIN = null;
-    showLogin();
-  };
+  const out = document.getElementById('rail-logout');
+  const note = document.getElementById('mode-note');
+  if (OPEN_ADMIN) {
+    // TEMPORARY: no logout while the panel is open — the next reload is
+    // open again anyway. Hidden until ADMIN_OPEN=false is restored.
+    out.style.display = 'none';
+    if (note) note.innerHTML = '<b>🔓 Admin panel open</b> — login disabled (temporary)';
+  } else {
+    out.style.display = '';
+    out.onclick = async (e) => {
+      e.preventDefault();
+      await API.post('/api/auth/logout').catch(() => {});
+      ADMIN = null;
+      showLogin();
+    };
+  }
   window.addEventListener('hashchange', router);
   router();
 }

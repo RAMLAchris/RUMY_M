@@ -52,7 +52,7 @@ async function init() {
         }
       }
     }
-    console.error('[db] PostgreSQL failed after retries, falling back to DEMO MODE.');
+    console.error('[db] PostgreSQL failed after retries.');
   }
   if (config.mysqlEnabled) {
     try {
@@ -66,7 +66,7 @@ async function init() {
       return repo;
     } catch (err) {
       lastInitError = `mysql: ${err.message}`;
-      console.error('[db] MySQL connection failed, falling back to DEMO MODE:', err.message);
+      console.error('[db] MySQL connection failed:', err.message);
     }
   }
   // No demo mode: without a real database the application does not start.

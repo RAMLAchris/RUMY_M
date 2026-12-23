@@ -57,6 +57,8 @@ function run(suite) {
     failed += await run('ui-smoke.js');
     console.log('\n===== Admin gate (strict vs open) =====');
     failed += await run('admin-gate.js');
+    console.log('\n===== DB gate resilience (unreachable host) =====');
+    failed += await run('db-resilience.js');
   } finally {
     server.kill('SIGTERM');
   }

@@ -30,7 +30,9 @@ function getPool() {
     const opts = {
       max: 10,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000,
+      // Bounded connect time: an unreachable pooler fails the attempt instead
+      // of hanging the request (init retries, the API gate answers 503 fast).
+      connectionTimeoutMillis: config.pg.connectTimeoutMs,
     };
     // With a connection string everything (host, sslmode, …) comes from it;
     // otherwise pg natively reads PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE.

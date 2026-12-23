@@ -24,6 +24,9 @@ const config = {
     user: process.env.PGUSER || '',
     password: process.env.PGPASSWORD || '',
     database: process.env.PGDATABASE || '',
+    // Fail fast when the host is unreachable (hosted pooler blips) instead of
+    // letting a black-holed TCP connect hold every API request open.
+    connectTimeoutMs: Number(process.env.PG_CONNECT_TIMEOUT_MS || 10000),
   },
   shipping: {
     freeOver: 150, // free standard shipping on orders over $150

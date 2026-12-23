@@ -11,8 +11,11 @@ const router = express.Router();
 
 router.get('/health', async (req, res) => {
   const data = {
-    status: 'ok',
-    mode: mode(), // 'postgres' | 'mysql'
+    // 'degraded' while the database is unreachable — health itself is NOT
+    // gated behind the database, so this endpoint keeps answering during
+    // hosted-DB blips and reports db_error for diagnosis.
+    status: lastError() ? 'degraded' : 'ok',
+    mode: mode(), // 'postgres' | 'mysql' | 'unknown' (before first connect)
     payment_provider: config.paymentProvider,
     // Hosted diagnostics (no secrets): which DB the config detected and why
     // initialisation fell back, if it did.

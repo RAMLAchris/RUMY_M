@@ -41,4 +41,9 @@ config.mysqlEnabled = Boolean(config.db.host && config.db.user && config.db.data
 // is configured. Takes precedence over MySQL when both are present.
 config.pgEnabled = Boolean(config.pg.url || (config.pg.host && config.pg.database));
 
+// TEMPORARY (user request): the admin panel is OPEN — no login required —
+// while authentication is being reworked. Set ADMIN_OPEN=false to restore
+// the strict admin login (401/403) everywhere.
+config.adminOpen = (process.env.ADMIN_OPEN || 'true').toLowerCase() !== 'false';
+
 module.exports = config;

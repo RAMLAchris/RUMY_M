@@ -107,19 +107,14 @@ async function loadPage(path, label) {
   check('storefront: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 500));
   dom.window.close();
 
-  console.log('— admin panel —');
+  console.log('— admin panel (open mode, no login) —');
   ({ dom, errors } = await loadPage('/admin', 'admin'));
   doc = dom.window.document;
-  ok = await waitFor(() => !doc.getElementById('login-screen').hidden);
-  check('admin shows login when logged out', !!ok, JSON.stringify(errors).slice(0, 300));
-
-  // log in through the real form
-  const form = doc.getElementById('login-form');
-  form.querySelector('[name="email"]').value = 'admin@mybrand.com';
-  form.querySelector('[name="password"]').value = 'Admin123!';
-  form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
-  ok = await waitFor(() => doc.querySelector('.kpi .k-value'));
-  check('admin dashboard loads KPIs after login', !!ok, JSON.stringify(errors).slice(0, 400));
+  ok = await waitFor(() => !doc.getElementById('shell').hidden && doc.querySelector('.kpi .k-value'));
+  check('admin opens directly without login (open mode)', !!ok, JSON.stringify(errors).slice(0, 400));
+  check('login screen stays hidden in open mode', doc.getElementById('login-screen').hidden);
+  check('logout hidden while the panel is open', doc.getElementById('rail-logout').style.display === 'none');
+  check('open-mode notice shown in sidebar', /login disabled/i.test(doc.getElementById('mode-note').textContent));
   check('admin: sales chart bars rendered', doc.querySelectorAll('.chart .bar').length > 0);
   check('admin: recent orders table', !!doc.querySelector('#recent-orders table'));
 
@@ -138,6 +133,17 @@ async function loadPage(path, label) {
   dom.window.location.hash = '#/reports';
   ok = await waitFor(() => doc.querySelector('#rep-body .kpi .k-value'));
   check('admin reports load', !!ok, JSON.stringify(errors).slice(0, 300));
+
+  // the login flow must keep working so auth can be re-enabled later
+  dom.window.showLogin();
+  ok = await waitFor(() => !doc.getElementById('login-screen').hidden);
+  check('login screen can be shown again (re-enable path)', !!ok, JSON.stringify(errors).slice(0, 300));
+  const form = doc.getElementById('login-form');
+  form.querySelector('[name="email"]').value = 'admin@mybrand.com';
+  form.querySelector('[name="password"]').value = 'Admin123!';
+  form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+  ok = await waitFor(() => !doc.getElementById('shell').hidden && doc.querySelector('.kpi .k-value'));
+  check('admin login still works via the form', !!ok, JSON.stringify(errors).slice(0, 400));
 
   check('admin: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 600));
   dom.window.close();

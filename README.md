@@ -40,10 +40,16 @@ npm start
 > **Open access:** the customer website has **no sign-in page**. Browsing, the
 > bag, wishlist, checkout, orders and the account all work immediately — the
 > first action that needs an identity silently creates an *open session*
-> (`POST /api/auth/open-session` → guest account + httpOnly cookie). The admin
-> panel keeps its dedicated login.
+> (`POST /api/auth/open-session` → guest account + httpOnly cookie).
 
-**Admin login** (created by the seeder — required only for `/admin`):
+**Admin panel — temporarily open (no login):** at the owner's request the
+panel and the whole `/api/admin/*` API are currently open to everyone while
+authentication is being reworked. Re-enable the login at any time by setting
+`ADMIN_OPEN=false` in the environment — the panel shows the login screen
+again and the API returns 401/403 exactly as before (both modes are covered
+by `tests/admin-gate.js`).
+
+**Admin login** (created by the seeder — required once `ADMIN_OPEN=false`):
 
 | Role | Email | Password |
 | ---- | ----- | -------- |

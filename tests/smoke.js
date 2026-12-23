@@ -44,6 +44,8 @@ const check = (name, cond, extra = '') => {
   console.log('— health & catalogue —');
   let r = await req('GET', '/api/health');
   check('health ok + mode reported', r.status === 200 && r.json.data.mode, JSON.stringify(r.json));
+  check('health reports admin_open (temporary open panel)', r.json.data.admin_open === true,
+    `admin_open=${r.json.data.admin_open}`);
 
   r = await req('GET', '/api/products?category=men&maxPrice=800&inStock=true&sort=price_asc&page=1&limit=5');
   check('filter combo works', r.status === 200 && r.json.data.total >= 1, JSON.stringify(r.json).slice(0, 120));
@@ -65,9 +67,9 @@ const check = (name, cond, extra = '') => {
   r = await req('GET', '/api/auth/me', { jar: cust });
   check('me endpoint', r.status === 200 && r.json.data.user.email === EMAIL);
   r = await req('GET', '/api/admin/dashboard', { jar: cust });
-  check('customer blocked from admin', r.status === 403, `got ${r.status}`);
+  check('open mode: customer reaches admin API', r.status === 200, `got ${r.status}`);
   r = await req('GET', '/api/admin/dashboard');
-  check('anonymous blocked from admin', r.status === 401, `got ${r.status}`);
+  check('open mode: anonymous reaches admin API', r.status === 200, `got ${r.status}`);
 
   console.log('— bag & wishlist —');
   r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 2 } });
@@ -236,8 +238,8 @@ const check = (name, cond, extra = '') => {
   check("other customers' orders are 404", r.status === 404, `got ${r.status}`);
   r = await req('POST', '/api/auth/login', { jar: makeJar(), body: { email: EMAIL, password: 'wrong' } });
   check('wrong password → 401', r.status === 401);
-  r = await req('PATCH', '/api/admin/products/1/status', { jar: cust, body: { is_active: false } });
-  check('customer cannot archive product', r.status === 403);
+  r = await req('PATCH', `/api/admin/products/${adminProductId}/status`, { jar: cust, body: { is_active: false } });
+  check('open mode: non-admin can reach admin write', r.status === 200, `got ${r.status}`);
   r = await req('GET', '/api/admin/reports', { jar: adm });
   check('reports return real aggregates', r.status === 200 && r.json.data.totals.orders > 0 && Array.isArray(r.json.data.best_sellers));
   r = await req('DELETE', `/api/admin/products/${adminProductId}`, { jar: adm });

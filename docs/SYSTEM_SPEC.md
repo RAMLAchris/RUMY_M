@@ -185,8 +185,14 @@ API. Every request is authorised by the JWT's `role = 'admin'`.
 - **Role-based access control** — `src/middleware/auth.js → requireAdmin`:
   - no token → `401 Admin login required`,
   - customer token → `403 Administrator access only`.
-- Admin pages themselves are static; the sensitive part is the API — a customer
-  who guesses admin URLs still gets 403 from Express.
+  - **TEMPORARY open mode** (owner's request): while `ADMIN_OPEN` is not
+    `false` (the current default) the gate passes every request and attaches
+    the seeded admin identity (id 1) so audit columns stay valid. Set
+    `ADMIN_OPEN=false` to restore 401/403 — both modes are asserted by
+    `tests/admin-gate.js`.
+- Admin pages themselves are static; the sensitive part is the API — with
+  `ADMIN_OPEN=false`, a customer who guesses admin URLs still gets 403 from
+  Express.
 
 ### 3.2 Dashboard (`#/dashboard`)
 
@@ -637,7 +643,8 @@ CREATE TABLE order_items (
 Conventions: JSON only; success `{ success: true, data }`; failure
 `{ success: false, error, details? }`; auth via httpOnly cookie (or
 `Authorization: Bearer`); `requireAuth` = any logged-in user,
-`requireAdmin` = admin only.
+`requireAdmin` = admin only (temporarily passes everyone while `ADMIN_OPEN`
+is enabled — see the security table below).
 
 ### 7.1 Public & customer endpoints
 
@@ -704,7 +711,7 @@ Conventions: JSON only; success `{ success: true, data }`; failure
 | Threat / rule | How the system prevents it |
 | --- | --- |
 | **SQL injection** | Every query is a prepared statement with bound parameters (`pool.execute(sql, [..])`); no user value is ever concatenated into SQL. Dynamic `WHERE` builders only interpolate fixed keyword fragments. |
-| **Unauthorised admin access** | `requireAdmin` on the whole `/api/admin` router: 401 without a token, 403 with a non-admin token — checked server-side regardless of what the UI does. JWTs are signed with `JWT_SECRET` (env) and expire in 7 days. |
+| **Unauthorised admin access** | `requireAdmin` on the whole `/api/admin` router: 401 without a token, 403 with a non-admin token — checked server-side regardless of what the UI does. JWTs are signed with `JWT_SECRET` (env) and expire in 7 days. **TEMPORARY:** while `ADMIN_OPEN` is enabled (current default, owner's request) the gate is open and `/api/health` reports `admin_open: true`; set `ADMIN_OPEN=false` to restore the 401/403 behaviour (`tests/admin-gate.js`). |
 | **Token theft via XSS** | JWT stored in an **httpOnly** cookie — JavaScript cannot read it; responses never echo the token into page content (login also returns it for API tooling, but the browser flow relies on the cookie). |
 | **Customers viewing others' orders** | `detailMine` loads the order and compares `order.user_id` to the session user; mismatch → **404** (doesn't even confirm the order exists). Addresses similarly scoped `AND user_id = ?`. |
 | **Invalid product prices** | Server-side validation (`price > 0`, `sale price < price`), `DECIMAL` column + `CHECK` constraints, and — crucially — **checkout never accepts prices from the client**: totals are recomputed from `products` rows inside the transaction. |
@@ -716,7 +723,7 @@ Conventions: JSON only; success `{ success: true, data }`; failure
 | **Password exposure** | bcrypt hashes (`cost 10`); list queries select explicit safe columns; detail responses pass through a field allow-list (`publicUser()`); no endpoint ever returns `password_hash`. |
 | **Inconsistent records** | Multi-step writes use transactions with rollback; inventory changes always write `inventory_movements`; order money fields are immutable after creation. |
 | **Disabled accounts** | Login returns 403 for `status = 'disabled'`. |
-| **Open (sign-in-free) storefront** | `POST /api/auth/open-session` only ever creates a `role='customer'` guest with an unguessable random password and an email in the reserved `@mybrand.local` domain — it can never yield admin rights. Admin routes still demand a real admin login (`requireAdmin`). |
+| **Open (sign-in-free) storefront** | `POST /api/auth/open-session` only ever creates a `role='customer'` guest with an unguessable random password and an email in the reserved `@mybrand.local` domain — it can never yield admin rights. Admin routes are gated by `requireAdmin` — currently open (temporary `ADMIN_OPEN`); with `ADMIN_OPEN=false` they demand a real admin login. |
 | **Upload abuse** | multer: images only (mime allow-list), 5 MB cap, randomised filenames; served from a dedicated static mount. |
 | **Secrets** | All secrets in `.env` (git-ignored); `.env.example` documents each variable; Stripe keys never reach the browser. |
 

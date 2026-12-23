@@ -24,7 +24,6 @@ const NEXT_ACTIONS = {
 
 /* ------------------------------------------------ auth */
 async function boot() {
-  await checkDemoBanner();
   try {
     const d = await API.get('/api/auth/me');
     if (d.user.role !== 'admin') throw Object.assign(new Error('not admin'), { status: 403 });

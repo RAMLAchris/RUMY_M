@@ -2,7 +2,7 @@
 /* ============================================================
    MY BRAND — customer website application (vanilla JavaScript)
    Hash router + views. Every piece of data comes from /api/*,
-   which reads it from MySQL (or the labelled demo store).
+   which reads it from the real database (PostgreSQL or MySQL).
    ============================================================ */
 
 const state = {
@@ -938,7 +938,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault(); e.target.reset(); UI.toast('Thanks for subscribing!');
   });
 
-  await checkDemoBanner();
   await refreshSession();
   window.addEventListener('hashchange', router);
   router();

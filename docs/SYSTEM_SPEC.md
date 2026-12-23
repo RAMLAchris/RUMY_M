@@ -4,7 +4,7 @@ This document explains the **entire** e-commerce system: how the customer
 website works, how the admin panel works, and — most importantly — exactly how
 the two communicate through the backend and the MySQL database. Everything
 described here is **implemented in this repository**; where a capability is a
-clearly-labelled demonstration (demo payments, demo mode), it says so.
+clearly-labelled demonstration (demo payments), it says so.
 
 ---
 
@@ -47,8 +47,6 @@ homepage shows empty states.
   (`products.is_new = 1`).
 - **Featured** — `GET /api/products?featured=1&limit=4` (`products.is_featured`).
 - Value-prop footer bar, newsletter form (UI-only demo), footer links.
-- If the API reports `mode: "demo"`, a yellow banner is displayed explaining
-  that MySQL is not yet configured.
 
 ### 2.2 Product catalogue (`#/shop`)
 
@@ -169,9 +167,8 @@ homepage shows empty states.
 > (labelled in the UI) unless `PAYMENT_PROVIDER=stripe` + `STRIPE_SECRET_KEY`
 > are configured. The seeder inserts 6 historical demo orders so charts and
 > reports have data — they are ordinary rows in the database, read and written
-> through the same APIs as live orders. Demo mode (no MySQL) is labelled with a
-> banner and resets on restart; it exists only so the system can be explored
-> before MySQL credentials are supplied.
+> through the same APIs as live orders. There is no in-memory demo mode: the
+> application always runs against a real database (MySQL or PostgreSQL).
 
 ---
 
@@ -460,13 +457,13 @@ no credentials; register/login/me; guest bag persists and merges.*
 
 ```
 src/
-├── config.js               # env parsing, mode detection (mysql vs demo)
+├── config.js               # env parsing, mode detection (mysql vs postgresql)
 ├── dbPool.js               # mysql2 pool: prepared statements, dateStrings
 ├── errors.js               # HttpError helper
 ├── db/
 │   ├── index.js            # driver facade — init(), getRepo(), mode()
 │   ├── mysql.js            # MySQL repository (all SQL lives here)
-│   ├── memory.js           # in-memory repository (identical interface)
+│   ├── pg.js                # PostgreSQL repository (identical interface)
 │   └── seedCore.js         # canonical seed routine
 ├── middleware/
 │   ├── auth.js             # JWT sign/verify, attachIdentity, requireAuth, requireAdmin
@@ -582,8 +579,8 @@ users (actor) ──* inventory_movements
 
 ### 6.4 Transactions & inventory consistency
 
-Every multi-row write is wrapped in `repo.tx()` (MySQL: `BEGIN … COMMIT`,
-rollback on any error; demo mode: synchronous equivalent):
+Every multi-row write is wrapped in `repo.tx()` (`BEGIN … COMMIT`, rollback
+on any error, on both MySQL and PostgreSQL):
 
 - **Order creation** (insert order + items + movements + stock decrement +
   cart clear) is all-or-nothing. The stock decrement is *conditional*
@@ -757,14 +754,14 @@ HTTP 400 with per-field messages the forms display inline.
                                 │  repository interface (getRepo())
                 ┌───────────────┴───────────────┐
                 ▼                               ▼
-     ┌────────────────────┐          ┌─────────────────────┐
-     │  src/db/mysql.js   │          │  src/db/memory.js   │
-     │  prepared SQL +    │          │  demo mode (no      │
-     │  transactions      │          │  MySQL configured)  │
-     └─────────┬──────────┘          └─────────────────────┘
-               ▼
+     ┌────────────────────┐          ┌────────────────────┐
+     │  src/db/mysql.js   │          │   src/db/pg.js     │
+     │  prepared SQL +    │          │   prepared SQL +   │
+     │  transactions      │          │   transactions     │
+     └──────────┬──────────┘          └──────────┬─────────┘
+                ▼                               ▼
      ┌─────────────────────────────────────────────┐
-     │              MySQL (one schema)             │
+     │   MySQL (local dev) or PostgreSQL (hosted)  │
      │  users addresses categories collections     │
      │  products product_images product_variants   │
      │  carts cart_items wishlists wishlist_items  │
@@ -789,7 +786,7 @@ read — that is the entire integration mechanism.
 | --- | --- | --- | --- |
 | 1. **Foundation** | repo, package.json, config, env template, Git | reproducible installs before code | `npm install` clean |
 | 2. **Database design** | `db/schema.sql` — 15 tables, FKs, checks, indexes | every later layer depends on stable shapes | schema applies on empty MySQL; `npm run seed` loads data |
-| 3. **Data-access layer** | `dbPool`, repository facade, MySQL driver, demo driver | one interface, two backends → the app runs before/without MySQL | repository CRUD works in both modes |
+| 3. **Data-access layer** | `dbPool`/`pgPool`, repository facade, MySQL + PostgreSQL drivers | one interface, two backends → local MySQL and hosted PostgreSQL | repository CRUD works on both databases |
 | 4. **Backend skeleton** | middleware (identity, validation, errors), routes, health | request pipeline first, features second | 401/403/400 shapes verified |
 | 5. **Auth** | register/login/logout/me, bcrypt, cookies, guest-cart merge | accounts underpin cart, wishlist, orders | register → login → me round-trip |
 | 6. **Catalogue APIs** | products list/detail/filters, categories, collections | storefront needs read paths | multi-filter query returns correct rows |
@@ -799,7 +796,7 @@ read — that is the entire integration mechanism.
 | 10. **Admin APIs + UI** | requireAdmin surface, dashboard aggregates, CRUD, workflow | now the second consumer of the same API | Scenarios A–C, E verified |
 | 11. **Reports & inventory** | aggregates, audit trail, adjustments | needs real data volume from earlier stages | numbers match SQL spot-checks |
 | 12. **Integration testing** | `tests/smoke.js` (59 checks), `tests/ui-smoke.js` (18) | proves the two interfaces really share one backend | `npm test` green |
-| 13. **Hardening & docs** | security pass (§8), README, this spec | ship-ready | all suites green on MySQL **and** demo mode |
+| 13. **Hardening & docs** | security pass (§8), README, this spec | ship-ready | all suites green on MySQL **and** PostgreSQL |
 
 ### 10.2 What is tested (and how to run it)
 
@@ -822,7 +819,8 @@ npm test        # boots the app on :3100 and runs both suites
   KPIs/chart/tables, products/orders/inventory/reports views load, **any JS
   runtime error fails the run**.
 
-Both suites pass against **MySQL** (verified) and against **demo mode**.
+Both suites pass against **MySQL** (verified) and against **PostgreSQL**
+(verified — the hosted configuration).
 
 ### 10.3 Manual end-to-end walkthrough
 

@@ -15,7 +15,8 @@ const config = require('../src/config');
 async function main() {
   if (!config.mysqlEnabled) {
     console.log('MySQL is not configured (DB_HOST / DB_USER / DB_NAME empty in .env).');
-    console.log('Demo mode seeds itself automatically at startup — no action needed.');
+    console.log('This seeder targets MySQL; for PostgreSQL the schema and seed');
+    console.log('apply automatically at server startup (src/db/pg.js → ensureReady).');
     return;
   }
   const force = process.argv.includes('--force');

@@ -9,7 +9,7 @@ MySQL, SQL, Git — no frontend frameworks.
 Customer website  →  public/customer/   (HTML/CSS/vanilla JS)
 Admin panel       →  public/admin/      (HTML/CSS/vanilla JS)
 REST API          →  /api/*             (Express — the only door to the data)
-Database         →  MySQL (or clearly-labelled DEMO MODE when unconfigured)
+Database         →  PostgreSQL or MySQL (required — no demo mode)
 ```
 
 ## Quick start
@@ -23,10 +23,13 @@ npm install
 npm run seed          # applies db/schema.sql + loads categories/products/admin
 npm start
 
-# Option B — no MySQL yet (DEMO MODE, in-memory, resets on restart)
-#   leave DB_* empty in .env — the server boots itself with seed data
+# Option B — with PostgreSQL (what the hosted deployment uses)
+#   set DATABASE_URL=postgresql://... in .env (schema + seed apply at startup)
 npm start
 ```
+
+> There is **no demo mode**: the server requires a real database and exits
+> with a clear error if none is configured or reachable.
 
 | Surface  | URL                        |
 | -------- | -------------------------- |
@@ -47,12 +50,12 @@ npm start
 | Admin | `admin@mybrand.com` | `Admin123!` |
 | Customer (API/tests) | `customer@mybrand.com` | `Customer123!` |
 
-> The UI shows a yellow **DEMO MODE** banner whenever the server is running
-> without MySQL. `/api/health` reports `mode: "mysql"` or `mode: "demo"`.
-
 ## Tests
 
 ```bash
+# tests need a real database — PostgreSQL (as used in CI here):
+PGHOST=127.0.0.1 PGPORT=5433 PGUSER=postgres PGPASSWORD=testpw PGDATABASE=mybrand npm test
+# ...or MySQL with DB_* set in .env:
 npm test
 ```
 
@@ -67,27 +70,63 @@ Boots the server on a scratch port and runs two suites:
   and admin JavaScript inside jsdom against the live server (including the
   silent open-session flow), failing on any runtime error.
 
+## Hosting (production)
+
+The full system runs live at **https://my-brand-eight-olive.vercel.app**
+(storefront) with the admin panel at `/admin` — one backend, one database.
+
+| Piece | Service | Why |
+|---|---|---|
+| App (Express + static) | **Vercel** serverless function (`@vercel/node` on `server.js`) | zero-config HTTPS, scales per request |
+| Database | **Supabase** (managed PostgreSQL 17) | same SQL the code is tested against; schema auto-applied at boot |
+
+**How the database is chosen at runtime** (see `src/config.js`):
+
+1. `DATABASE_URL` set → **PostgreSQL** (the hosted setup; pooler connection),
+2. else `DB_*` variables set → **MySQL** (local development via docker-compose),
+3. else → **the server refuses to start** (there is no demo mode — every
+   read/write must go through a real database).
+
+**Environment variables** (Vercel project → Settings → Environment Variables):
+
+- `DATABASE_URL` — Postgres connection string (hosted: the Supabase
+  *session pooler* endpoint for this project's cluster),
+- `JWT_SECRET` — signs admin/customer session tokens,
+- `PAYMENT_PROVIDER` — `demo` (payments are simulated end-to-end).
+
+**Deploying a change:** the Vercel project is not git-connected; builds run
+from a source tarball (`deploy-src.tar.gz`, the git-tracked files) stored in
+Google Drive and fetched by the package.json `postinstall` hook during
+`vercel build`. To redeploy: rebuild the tarball from a clean checkout, upload
+it, point `postinstall` at the new file, and create a new deployment.
+
+**Diagnosis:** `GET /api/health` reports `{mode, pg_enabled, db_error}`;
+`?probe=1` adds a phase-timed raw connection probe (DNS/TCP/TLS handshake
+bytes against every pooler cluster) for hosted connectivity issues.
+
 ## Repository layout
 
 ```
 ├── server.js                 # Express entry point (static mounts + /api)
 ├── db/
-│   └── schema.sql            # MySQL DDL — 15 tables, FKs, checks, indexes
-├── scripts/seed.js           # CLI seeder (schema + demo data, idempotent)
+│   ├── schema.sql            # MySQL DDL — 15 tables, FKs, checks, indexes
+│   └── schema.pg.sql         # PostgreSQL DDL (same 15 tables; applied at boot)
+├── scripts/seed.js           # CLI seeder (schema + seed data, idempotent)
 ├── src/
 │   ├── config.js             # env configuration, mode detection
 │   ├── dbPool.js             # mysql2 pool (prepared statements, transactions)
+│   ├── pgPool.js             # pg pool (mysql2-compatible surface)
 │   ├── db/
-│   │   ├── index.js          # driver facade: mysql ↔ demo
+│   │   ├── index.js          # driver facade: postgres ↔ mysql (no demo mode)
+│   │   ├── pg.js             # PostgreSQL repository (SQL, tx, advisory lock)
 │   │   ├── mysql.js          # MySQL repository (SQL, tx, conditional stock)
-│   │   ├── memory.js         # in-memory repository (demo mode)
 │   │   └── seedCore.js       # shared seed routine
 │   ├── middleware/           # auth (JWT cookies), validation, errors
 │   ├── services/             # business logic (auth, catalog, cart, checkout,
-│   │                         #   orders, admin) — shared by both UIs
+│   │                         #   orders, admin, payments) — shared by both UIs
 │   ├── controllers/          # request ↔ service glue
 │   ├── routes/               # public routes + /api/admin routes (requireAdmin)
-│   └── payments/provider.js  # demo simulator + Stripe adapter
+│   └── seedData.js           # sample dataset loaded by seedCore
 ├── public/
 │   ├── customer/             # storefront (index.html, styles.css, app.js)
 │   ├── admin/                # admin panel (index.html, styles.css, app.js)

@@ -47,7 +47,7 @@ function run(suite) {
     server.kill();
     process.exit(1);
   }
-  console.log(`Server up (${/MYSQL/.test(bootLog) ? 'MySQL' : /DEMO/.test(bootLog) ? 'demo' : 'db'} mode)\n`);
+  console.log(`Server up (${/PostgreSQL/.test(bootLog) ? 'postgres' : /MYSQL/.test(bootLog) ? 'MySQL' : 'db'} mode)\n`);
 
   let failed = 0;
   try {

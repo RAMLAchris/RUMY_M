@@ -18,6 +18,7 @@ function getPool() {
       password: config.db.password,
       database: config.db.database,
       waitForConnections: true,
+      connectTimeout: 8000, // fail fast on unreachable MySQL (no hung requests)
       connectionLimit: 10,
       queueLimit: 0,
       dateStrings: true,

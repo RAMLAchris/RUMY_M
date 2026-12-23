@@ -83,7 +83,27 @@ function getRepo() {
   return repo;
 }
 
+/**
+ * HTTP-layer gate: resolves once a repository is ready.
+ *
+ * Failures are NOT memoised — after a rejected attempt the next call starts
+ * a fresh one, so a serverless instance heals itself the moment the database
+ * is reachable again (a one-shot promise would leave the instance erroring
+ * for the rest of its life). Concurrent callers share one in-flight attempt,
+ * so a burst of requests during an outage produces a single connection try.
+ */
+let inflight = null;
+function ensureReady() {
+  if (repo) return Promise.resolve(repo);
+  if (inflight) return inflight;
+  inflight = init().then(
+    (r) => { inflight = null; return r; },
+    (e) => { inflight = null; throw e; }
+  );
+  return inflight;
+}
+
 const mode = () => (repo && repo.mode) || 'unknown';
 const lastError = () => lastInitError;
 
-module.exports = { init, getRepo, mode, lastError, HttpError, httpError };
+module.exports = { init, ensureReady, getRepo, mode, lastError, HttpError, httpError };

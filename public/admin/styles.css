@@ -2,6 +2,12 @@
    MY BRAND — admin panel styles
    Dark rail + sidebar, light workspace, card-based dashboard.
    ============================================================ */
+/* The `hidden` attribute must always win. Author display rules
+   (.login-screen { display:flex }, .shell { display:grid }) otherwise
+   override the browser's built-in [hidden] styling and keep "hidden"
+   layers painted — e.g. the login page lingering behind the dashboard. */
+[hidden] { display: none !important; }
+
 :root {
   --ink: #101010;
   --ink-2: #1b1b1b;

@@ -2,6 +2,10 @@
    MY BRAND — customer website styles (HTML/CSS, responsive)
    Design language: editorial monochrome, serif display type.
    ============================================================ */
+/* The `hidden` attribute must always win — author display rules would
+   otherwise override it and keep hidden layers (search drawer) visible. */
+[hidden] { display: none !important; }
+
 :root {
   --ink: #111111;
   --paper: #ffffff;

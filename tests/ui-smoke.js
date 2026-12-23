@@ -77,10 +77,11 @@ async function loadPage(path, label) {
   check('home: category rail loaded', !!doc.querySelector('#cat-rail .cat-card img'));
   check('storefront has NO sign-in page/modal',
     !doc.getElementById('auth-modal') && !/Sign in\s*\/\s*Create account/i.test(doc.body.textContent));
-  // banner must appear in DEMO mode and be absent when MySQL is configured
+  // demo mode was removed: the banner must never appear
   const health = await (await fetch(BASE + '/api/health')).json();
-  if (health.data.mode === 'demo') check('demo banner visible (demo mode)', !!doc.getElementById('mode-banner'));
-  else check('no demo banner in mysql mode', !doc.getElementById('mode-banner'));
+  check('health reports a real database mode', health.data.mode === 'mysql' || health.data.mode === 'postgres',
+    `mode=${health.data.mode}`);
+  check('no demo banner (demo mode removed)', !doc.getElementById('mode-banner'));
 
   // navigate to shop
   dom.window.location.hash = '#/shop?category=women';

@@ -32,9 +32,9 @@ const config = {
   },
 };
 
-// MySQL mode only when DB_HOST + DB_USER + DB_NAME are all configured.
-// Otherwise the server runs in DEMO MODE (in-memory data) so the system can be
-// explored before MySQL is set up. Demo mode is always labelled in the UI.
+// MySQL mode when DB_HOST + DB_USER + DB_NAME are all configured; PostgreSQL
+// when DATABASE_URL (or PGHOST+PGDATABASE) is set. The application requires
+// one of the two — there is no demo mode; init() throws if neither works.
 config.mysqlEnabled = Boolean(config.db.host && config.db.user && config.db.database);
 
 // PostgreSQL mode (hosted deployment) when DATABASE_URL — or PGHOST+PGDATABASE —

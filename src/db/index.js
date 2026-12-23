@@ -4,17 +4,14 @@
  *
  *   mode === 'postgres' → real PostgreSQL (hosted deployment: Supabase)
  *   mode === 'mysql'    → real MySQL (local development, docker-compose)
- *   mode === 'demo'     → in-memory repository seeded from src/seedData.js
  *
- * All drivers implement the SAME repository interface, so every service,
- * controller and route is identical in every mode. Demo mode exists so the
- * full system can be run and reviewed before database credentials are
- * supplied; it is clearly labelled in the API (`/api/health`) and in the UI.
+ * Both drivers implement the SAME repository interface, so every service,
+ * controller and route is identical against either database. There is NO
+ * demo/in-memory mode: the application refuses to start without a real
+ * database, so every read and write in the UI always goes through SQL.
  *
  * Transactional flows use `repo.tx(async (t) => ...)` where `t` is a
- * repository bound to one connection (atomic commit/rollback). In demo
- * mode `tx` runs the callback synchronously against the in-memory store,
- * which is already atomic because Node executes it as one task.
+ * repository bound to one connection (atomic commit/rollback).
  */
 const config = require('../config');
 const { HttpError, httpError } = require('../errors');
@@ -72,11 +69,13 @@ async function init() {
       console.error('[db] MySQL connection failed, falling back to DEMO MODE:', err.message);
     }
   }
-  const { MemoryRepo } = require('./memory');
-  repo = new MemoryRepo();
-  await repo.init();
-  console.log('[db] DEMO MODE — in-memory data (no MySQL configured).');
-  return repo;
+  // No demo mode: without a real database the application does not start.
+  const why = config.pgEnabled || config.mysqlEnabled
+    ? 'every configured database failed to connect'
+    : 'no database configured (set DATABASE_URL for PostgreSQL, or DB_* for MySQL)';
+  const err = new Error(`Database unavailable — ${why}. This application has no demo mode.`);
+  lastInitError = err.message;
+  throw err;
 }
 
 function getRepo() {

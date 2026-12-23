@@ -79,17 +79,4 @@ const UI = {
   },
 };
 
-/** Global demo-mode banner: shown whenever the API reports no MySQL yet. */
-async function checkDemoBanner() {
-  try {
-    const h = await API.get('/api/health');
-    if (h.mode !== 'mysql' && h.mode !== 'postgres') {
-      let bar = document.getElementById('mode-banner');
-      if (!bar) {
-        bar = UI.el('div', { id: 'mode-banner' });
-        document.body.prepend(bar);
-      }
-      bar.textContent = 'DEMO MODE — no MySQL configured yet, data lives in memory and resets on restart. Add DB_* settings in .env and run npm run seed for the real database. Logins: admin@mybrand.com / Admin123!';
-    }
-  } catch (_) { /* server not ready */ }
-}
+

@@ -5,7 +5,7 @@
  *   Customer website  →  public/            (HTML/CSS/vanilla JS)
  *   Admin panel       →  public/admin/      (HTML/CSS/vanilla JS)
  *   REST API          →  /api/*             (Express, one backend for both)
- *   Database         →  MySQL (or in-memory DEMO MODE when unconfigured)
+ *   Database         →  PostgreSQL or MySQL (required — no demo mode)
  *
  * Start:  npm install  →  npm run seed  →  npm start
  */

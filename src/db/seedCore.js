@@ -1,8 +1,7 @@
 'use strict';
 /**
- * Canonical seed routine — loads seedData into a repository (MySQL in
- * practice; the in-memory driver has its own equivalent bootstrap).
- * Idempotent: skips rows that already exist (by slug/email).
+ * Canonical seed routine — loads seedData into a repository (MySQL or
+ * PostgreSQL). Idempotent: skips rows that already exist (by slug/email).
  */
 const bcrypt = require('bcryptjs');
 const seed = require('../seedData');

@@ -12,9 +12,8 @@ const router = express.Router();
 router.get('/health', async (req, res) => {
   const data = {
     status: 'ok',
-    mode: mode(), // 'postgres' | 'mysql' | 'demo' — the UI shows this banner
+    mode: mode(), // 'postgres' | 'mysql'
     payment_provider: config.paymentProvider,
-    demo_mode: mode() === 'demo',
     // Hosted diagnostics (no secrets): which DB the config detected and why
     // initialisation fell back, if it did.
     pg_enabled: config.pgEnabled,

@@ -34,10 +34,18 @@ app.use(cookieParser());
 app.use(attachIdentity); // resolves req.user (JWT) + req.guestKey (cart cookie)
 
 // --------------------------------------------------------- static assets
+// Code assets (JS/CSS) are never cached: browsers must re-fetch them on every
+// load so a redeploy (e.g. removing the demo banner) is visible immediately
+// instead of a stale cached bundle keep showing removed UI.
+const noStoreCode = {
+  setHeaders: (res, filePath) => {
+    if (/\.(js|css|map)$/.test(filePath)) res.setHeader('Cache-Control', 'no-store');
+  },
+};
 app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads')));
-app.use('/shared', express.static(path.join(__dirname, 'public', 'shared')));
-app.use('/admin', express.static(path.join(__dirname, 'public', 'admin')));
-app.use('/', express.static(path.join(__dirname, 'public', 'customer')));
+app.use('/shared', express.static(path.join(__dirname, 'public', 'shared'), noStoreCode));
+app.use('/admin', express.static(path.join(__dirname, 'public', 'admin'), noStoreCode));
+app.use('/', express.static(path.join(__dirname, 'public', 'customer'), noStoreCode));
 
 // ------------------------------------------------------------------ API
 app.use('/api', (req, res, next) => { dbReady.then(() => next(), next); });

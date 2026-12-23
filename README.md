@@ -67,6 +67,40 @@ Boots the server on a scratch port and runs two suites:
   and admin JavaScript inside jsdom against the live server (including the
   silent open-session flow), failing on any runtime error.
 
+## Hosting (production)
+
+The full system runs live at **https://my-brand-eight-olive.vercel.app**
+(storefront) with the admin panel at `/admin` — one backend, one database.
+
+| Piece | Service | Why |
+|---|---|---|
+| App (Express + static) | **Vercel** serverless function (`@vercel/node` on `server.js`) | zero-config HTTPS, scales per request |
+| Database | **Supabase** (managed PostgreSQL 17) | same SQL the code is tested against; schema auto-applied at boot |
+
+**How the database is chosen at runtime** (see `src/config.js`):
+
+1. `DATABASE_URL` set → **PostgreSQL** (the hosted setup; pooler connection),
+2. else `DB_*` variables set → **MySQL** (local development via docker-compose),
+3. else → clearly-labelled **demo mode** (in-memory, resets — never used in
+   production).
+
+**Environment variables** (Vercel project → Settings → Environment Variables):
+
+- `DATABASE_URL` — Postgres connection string (hosted: the Supabase
+  *session pooler* endpoint for this project's cluster),
+- `JWT_SECRET` — signs admin/customer session tokens,
+- `PAYMENT_PROVIDER` — `demo` (payments are simulated end-to-end).
+
+**Deploying a change:** the Vercel project is not git-connected; builds run
+from a source tarball (`deploy-src.tar.gz`, the git-tracked files) stored in
+Google Drive and fetched by the package.json `postinstall` hook during
+`vercel build`. To redeploy: rebuild the tarball from a clean checkout, upload
+it, point `postinstall` at the new file, and create a new deployment.
+
+**Diagnosis:** `GET /api/health` reports `{mode, demo_mode, pg_enabled,
+db_error}`; `?probe=1` adds a phase-timed raw connection probe (DNS/TCP/TLS
+handshake bytes against every pooler cluster) for hosted connectivity issues.
+
 ## Repository layout
 
 ```

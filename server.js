@@ -21,6 +21,10 @@ const api = require('./src/routes');
 
 const app = express();
 
+// Start connecting to the database immediately (local boot AND serverless
+// cold starts). API routes below wait for it; static files do not need it.
+const dbReady = init();
+
 // ------------------------------------------------------------- middleware
 app.disable('x-powered-by');
 app.use(cors({ origin: true, credentials: true }));
@@ -36,6 +40,7 @@ app.use('/admin', express.static(path.join(__dirname, 'public', 'admin')));
 app.use('/', express.static(path.join(__dirname, 'public', 'customer')));
 
 // ------------------------------------------------------------------ API
+app.use('/api', (req, res, next) => { dbReady.then(() => next(), next); });
 app.use('/api', api);
 
 // SPA fallbacks (only non-/api, non-file GETs)
@@ -51,17 +56,24 @@ app.get('*', (req, res, next) => {
 app.use((req, res) => res.status(404).json({ success: false, error: 'Not found' }));
 
 // ------------------------------------------------------------------ boot
-(async () => {
-  await init();
-  app.listen(config.port, '0.0.0.0', () => {
-    console.log(`──────────────────────────────────────────────`);
-    console.log(`  My Brand e-commerce`);
-    console.log(`  Storefront : http://localhost:${config.port}/`);
-    console.log(`  Admin panel: http://localhost:${config.port}/admin`);
-    console.log(`  Database   : ${require('./src/db').mode().toUpperCase()}`);
-    console.log(`──────────────────────────────────────────────`);
-  });
-})().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+// Local run (`node server.js`) listens on a port; on Vercel the exported app
+// IS the serverless function (require.main !== module there).
+module.exports = app;
+
+if (require.main === module) {
+  dbReady
+    .then(() => {
+      app.listen(config.port, '0.0.0.0', () => {
+        console.log(`──────────────────────────────────────────────`);
+        console.log(`  My Brand e-commerce`);
+        console.log(`  Storefront : http://localhost:${config.port}/`);
+        console.log(`  Admin panel: http://localhost:${config.port}/admin`);
+        console.log(`  Database   : ${require('./src/db').mode().toUpperCase()}`);
+        console.log(`──────────────────────────────────────────────`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
+    });
+}

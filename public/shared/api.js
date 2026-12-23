@@ -83,7 +83,7 @@ const UI = {
 async function checkDemoBanner() {
   try {
     const h = await API.get('/api/health');
-    if (h.mode !== 'mysql') {
+    if (h.mode !== 'mysql' && h.mode !== 'postgres') {
       let bar = document.getElementById('mode-banner');
       if (!bar) {
         bar = UI.el('div', { id: 'mode-banner' });

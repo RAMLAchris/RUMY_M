@@ -41,7 +41,19 @@ router.put('/products/:id', ctrl.updateProduct);
 router.patch('/products/:id/status', validate({ is_active: 'required' }), ctrl.setProductStatus);
 router.delete('/products/:id', ctrl.deleteProduct);
 
-router.post('/products/:id/images', upload.single('image'), ctrl.uploadImage);
+router.post('/products/:id/images', (req, res, next) => {
+  // Hosted (serverless) filesystems are read-only — turn multer write errors
+  // into a clear, actionable message instead of a generic 500.
+  upload.single('image')(req, res, (err) => {
+    if (err) {
+      return next(Object.assign(err, {
+        status: 503,
+        message: 'Image upload is unavailable in this environment. Edit the product and paste an image URL instead.',
+      }));
+    }
+    next();
+  });
+}, ctrl.uploadImage);
 router.delete('/images/:id', ctrl.deleteImage);
 
 router.post('/products/:id/variants', validate({

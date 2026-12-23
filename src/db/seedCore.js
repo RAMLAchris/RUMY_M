@@ -110,9 +110,9 @@ async function seedDemoOrders(repo) {
   return created;
 }
 
-/** Give seeded orders a realistic historical timestamp (MySQL only). */
+/** Give seeded orders a realistic historical timestamp (MySQL/PostgreSQL only). */
 async function backdateOrder(repo, orderId, daysAgo) {
-  if (repo.mode !== 'mysql' || !repo._run) return;
+  if (!['mysql', 'postgres'].includes(repo.mode) || !repo._run) return;
   const stamp = new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 19).replace('T', ' ');
   await repo._run('UPDATE orders SET created_at = ?, updated_at = ? WHERE id = ?', [stamp, stamp, orderId]);
   await repo._run('UPDATE payments SET created_at = ?, updated_at = ? WHERE order_id = ?', [stamp, stamp, orderId]);

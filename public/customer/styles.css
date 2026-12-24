@@ -46,7 +46,8 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
   background: var(--paper); border-bottom: 1px solid var(--line);
   position: sticky; top: 0; z-index: 50;
 }
-.logo { font-family: var(--font-serif); font-size: 26px; letter-spacing: .12em; font-weight: 600; white-space: nowrap; }
+.logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-serif); font-size: 26px; letter-spacing: .12em; font-weight: 600; white-space: nowrap; }
+.logo img { height: 36px; width: 36px; object-fit: cover; border-radius: 9px; display: block; }
 .main-nav { display: flex; gap: 26px; flex: 1; justify-content: center; }
 .main-nav a { font-size: 12.5px; letter-spacing: .12em; padding: 6px 0; position: relative; }
 .main-nav a::after { content: ''; position: absolute; left: 0; bottom: 0; height: 1px; width: 0; background: var(--ink); transition: width .25s; }
@@ -322,7 +323,8 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
   .main-nav.open { display: flex; }
   .menu-toggle { display: block; }
   .site-header { padding: 14px 18px; gap: 12px; }
-  .logo { flex: 1; text-align: center; font-size: 21px; }
+  .logo { flex: 1; justify-content: center; text-align: center; font-size: 21px; }
+  .logo img { height: 30px; width: 30px; }
   .grid { grid-template-columns: repeat(2, 1fr); }
   .cat-rail, .about-grid { grid-template-columns: 1fr; }
   .shop-layout, .bag-layout, .checkout-layout, .acct-layout { grid-template-columns: 1fr; }

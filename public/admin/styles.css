@@ -37,7 +37,8 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
   background: radial-gradient(1200px 600px at 20% -10%, #8a4257, #4a2432);
 }
 .login-card { background: #fff; width: 400px; max-width: 92vw; padding: 40px 36px; border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
-.login-logo { font-family: Georgia, serif; font-size: 30px; letter-spacing: .04em; }
+.login-logo { display: flex; align-items: center; gap: 12px; font-family: Georgia, serif; font-size: 30px; letter-spacing: .04em; }
+.login-logo img { height: 48px; width: 48px; object-fit: cover; border-radius: 12px; display: block; }
 .login-logo span { font-family: var(--font); font-size: 15px; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
 .login-card h1 { font-size: 22px; margin: 18px 0 4px; }
 .login-card > p { color: var(--muted); margin: 0 0 22px; font-size: 13.5px; }
@@ -56,6 +57,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
 /* icon rail */
 .rail { background: var(--ink); color: #fff; display: flex; flex-direction: column; align-items: center; padding: 18px 0; position: sticky; top: 0; height: 100vh; }
 .rail-logo { font-family: Georgia, serif; font-size: 26px; margin-bottom: 26px; }
+.rail-logo img { display: block; height: 36px; width: 36px; object-fit: cover; border-radius: 10px; }
 .rail-nav { display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .rail-nav a, .rail-out {
   width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;

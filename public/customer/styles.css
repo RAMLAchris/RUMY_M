@@ -290,9 +290,12 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .site-footer { border-top: 1px solid var(--line); margin-top: 40px; background: var(--paper); }
 .value-props { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 26px 5vw; background: var(--sand); }
 .vp { display: flex; gap: 12px; align-items: center; font-size: 13px; }
-.vp-ic { font-size: 20px; }
+.vp-ic { font-size: 20px; display: inline-flex; align-items: center; justify-content: center; }
 .vp strong { display: block; font-size: 13px; }
 .vp small { color: var(--stone); }
+.ic { width: 1em; height: 1em; display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
+.ic-lg { font-size: 44px; line-height: 1; }
+.trust-row span { display: inline-flex; align-items: center; gap: 6px; }
 .footer-cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; padding: 42px 5vw 26px; }
 .footer-cols h4 { font-size: 11.5px; letter-spacing: .18em; margin: 0 0 14px; font-family: var(--font-sans); }
 .footer-cols a { display: block; font-size: 13.5px; color: #6e4a57; padding: 4px 0; }

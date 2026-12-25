@@ -380,7 +380,7 @@ async function viewProduct(slug) {
             <button class="btn" id="add-wish">${state.wishlistIds.has(p.id) ? '♥ SAVED' : '♡ WISHLIST'}</button>
           </div>
 
-          <div class="trust-row"><span>▸ Free shipping over $150</span><span>↩ 30-day returns</span><span>■ Secure checkout</span></div>
+          <div class="trust-row"><span><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg> Free shipping over $150</span><span><svg class="ic" aria-hidden="true"><use href="#i-returns"/></svg> 30-day returns</span><span><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Secure checkout</span></div>
 
           <div class="desc"><strong style="letter-spacing:.1em;font-size:12px">DESCRIPTION</strong><br/>${esc(p.description || '')}</div>
         </div>
@@ -648,7 +648,7 @@ async function viewOrderDone(d) {
   $view().innerHTML = `
     <div class="page" style="max-width:760px">
       <div class="panel" style="text-align:center;padding:44px 30px">
-        <div style="font-size:44px">${failed ? '⚠' : '✓'}</div>
+        <div class="ic-lg">${failed ? '<svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg>'}</div>
         <h1 style="margin-bottom:6px">${failed ? 'Payment unsuccessful' : 'Thank you for your order!'}</h1>
         <p style="color:var(--stone)">
           Order <strong style="color:var(--ink)">${esc(o.order_number)}</strong><br/>

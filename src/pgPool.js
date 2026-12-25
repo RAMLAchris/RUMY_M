@@ -28,8 +28,8 @@ let pool = null;
 function getPool() {
   if (!pool) {
     const opts = {
-      max: 10,
-      idleTimeoutMillis: 30000,
+      max: process.env.VERCEL ? 1 : 5,
+      idleTimeoutMillis: process.env.VERCEL ? 5000 : 30000,
       // Bounded connect time: an unreachable pooler fails the attempt instead
       // of hanging the request (init retries, the API gate answers 503 fast).
       connectionTimeoutMillis: config.pg.connectTimeoutMs,

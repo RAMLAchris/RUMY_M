@@ -74,6 +74,7 @@ async function loadPage(path, label) {
   let ok = await waitFor(() => doc.querySelector('#new-grid .grid .card'));
   check('home renders hero + new arrivals from API', !!ok, JSON.stringify(errors).slice(0, 400));
   check('home: no JS errors', errors.length === 0, JSON.stringify(errors).slice(0, 400));
+  await waitFor(() => doc.querySelector('#cat-rail .cat-card img'));
   check('home: category rail loaded', !!doc.querySelector('#cat-rail .cat-card img'));
   check('storefront has NO sign-in page/modal',
     !doc.getElementById('auth-modal') && !/Sign in\s*\/\s*Create account/i.test(doc.body.textContent));

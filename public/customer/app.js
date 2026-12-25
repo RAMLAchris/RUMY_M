@@ -175,8 +175,8 @@ async function viewHome() {
     const cats = await API.get('/api/categories');
     document.getElementById('cat-rail').innerHTML = cats.categories.map((c) => `
       <a class="cat-card" href="#/shop?category=${esc(c.slug)}">
-        <img src="${esc(c.image_url || '')}" alt="${esc(c.name)}" loading="lazy"/>
-        <span class="cat-label">${esc(c.name.toUpperCase())}</span>
+        <div class="cat-img"><img src="${esc(c.image_url || '')}" alt="${esc(c.name)}" loading="lazy"/></div>
+        <span class="cat-label">${esc(c.name)}</span>
       </a>`).join('');
     UI.bindImgFallbacks(document.getElementById('cat-rail'));
   } catch (e) { UI.toast(e.message, 'err'); }

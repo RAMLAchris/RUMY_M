@@ -59,6 +59,12 @@ class PgRepo {
    * starts serialise here, so two lambdas can never double-seed.
    */
   async ensureReady() {
+    // Fast path: if schema + seed data already exist, skip the advisory lock.
+    const fast = await getPool().query("SELECT to_regclass('public.products') AS t");
+    if (fast.rows[0].t) {
+      const cnt = await getPool().query('SELECT 1 FROM categories LIMIT 1');
+      if (cnt.rowCount > 0) return;
+    }
     await withLock(async (client) => {
       const reg = await client.query("SELECT to_regclass('public.products') AS t");
       if (!reg.rows[0].t) {

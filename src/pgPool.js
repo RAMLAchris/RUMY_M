@@ -94,12 +94,20 @@ async function withTransaction(fn) {
  * schema/seed bootstrap across concurrent serverless cold starts.
  */
 async function withLock(fn) {
+  // Transaction-scoped lock: safe behind Supabase's transaction pooler (6543),
+  // where session-level advisory locks are not pinned to one backend. The lock
+  // is released automatically on COMMIT/ROLLBACK.
   const client = await getPool().connect();
   try {
-    await client.query('SELECT pg_advisory_lock(842151)');
-    return await fn(client);
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(842151)');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
+    throw err;
   } finally {
-    try { await client.query('SELECT pg_advisory_unlock(842151)'); } catch (_) { /* ignore */ }
     client.release();
   }
 }

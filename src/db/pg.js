@@ -10,7 +10,7 @@
  *  - Client-sent prices are never written to orders; `unit_price` comes from
  *    the products table at purchase time.
  */
-const { execute, getPool, withTransaction, withLock } = require('../pgPool');
+const { execute, getPool, withTransaction, withLock, runOn } = require('../pgPool');
 const { httpError } = require('../errors');
 const { money, pagination, orderNumber, slugify } = require('../utils/helpers');
 
@@ -66,6 +66,9 @@ class PgRepo {
       if (cnt.rowCount > 0) return;
     }
     await withLock(async (client) => {
+      // Run everything on the locked client. Using the shared pool here would
+      // wait forever on Vercel (max 1 connection, already held by this lock).
+      const scoped = new PgRepo({ execute: async (sql, params = []) => [await runOn(client, sql, params)] });
       const reg = await client.query("SELECT to_regclass('public.products') AS t");
       if (!reg.rows[0].t) {
         const fs = require('fs');
@@ -74,7 +77,7 @@ class PgRepo {
         console.log('[db] Empty database — applying db/schema.pg.sql ...');
         await client.query(ddl);
       }
-      await this.ensureSeeded();
+      await scoped.ensureSeeded();
     });
   }
 

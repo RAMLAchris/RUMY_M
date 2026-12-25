@@ -81,7 +81,7 @@ function enterApp() {
     // TEMPORARY: no logout while the panel is open — the next reload is
     // open again anyway. Hidden until ADMIN_OPEN=false is restored.
     out.style.display = 'none';
-    if (note) note.innerHTML = '<b>🔓 Admin panel open</b> — login disabled (temporary)';
+    if (note) note.innerHTML = '<b>○ Admin panel open</b> — login disabled (temporary)';
   } else {
     out.style.display = '';
     out.onclick = async (e) => {
@@ -161,10 +161,10 @@ async function viewDashboard() {
   try {
     const d = await API.get('/api/admin/dashboard');
     document.getElementById('kpis').innerHTML = `
-      <div class="kpi"><div class="k-label">💰 Total revenue</div><div class="k-value">${money(d.revenue)}</div><div class="k-delta">${d.total_orders} orders all-time</div>${spark(3)}</div>
-      <div class="kpi"><div class="k-label">🛒 Total orders</div><div class="k-value">${d.total_orders.toLocaleString()}</div><div class="k-delta ${d.pending_orders ? 'bad' : ''}">${d.pending_orders} pending awaiting action</div>${spark(5)}</div>
-      <div class="kpi"><div class="k-label">👥 Total customers</div><div class="k-value">${d.total_customers.toLocaleString()}</div><div class="k-delta">Registered accounts</div>${spark(9)}</div>
-      <div class="kpi"><div class="k-label">📦 Products</div><div class="k-value">${d.total_products.toLocaleString()}</div><div class="k-delta ${d.low_stock_count ? 'bad' : ''}">${d.low_stock_count} low-stock variants</div>${spark(11)}</div>`;
+      <div class="kpi"><div class="k-label">◈ Total revenue</div><div class="k-value">${money(d.revenue)}</div><div class="k-delta">${d.total_orders} orders all-time</div>${spark(3)}</div>
+      <div class="kpi"><div class="k-label">▤ Total orders</div><div class="k-value">${d.total_orders.toLocaleString()}</div><div class="k-delta ${d.pending_orders ? 'bad' : ''}">${d.pending_orders} pending awaiting action</div>${spark(5)}</div>
+      <div class="kpi"><div class="k-label">◉ Total customers</div><div class="k-value">${d.total_customers.toLocaleString()}</div><div class="k-delta">Registered accounts</div>${spark(9)}</div>
+      <div class="kpi"><div class="k-label">▦ Products</div><div class="k-value">${d.total_products.toLocaleString()}</div><div class="k-delta ${d.low_stock_count ? 'bad' : ''}">${d.low_stock_count} low-stock variants</div>${spark(11)}</div>`;
 
     document.getElementById('sales-chart').innerHTML = salesChart(d.sales_by_month);
     document.getElementById('best-list').innerHTML = d.best_sellers.length
@@ -174,7 +174,7 @@ async function viewDashboard() {
     bindOrderRowActions();
     document.getElementById('low-list').innerHTML = d.low_stock.length
       ? d.low_stock.map((v) => `<div class="mini-row"><span><strong>${esc(v.product_name || '—')}</strong><div class="mr-sub">${esc(v.sku)} · ${esc(v.size)} / ${esc(v.colour)}</div></span><span class="chip low">${v.stock} left</span></div>`).join('')
-      : '<div class="empty">All stock levels healthy 🎉</div>';
+      : '<div class="empty">All stock levels healthy ✦</div>';
     UI.bindImgFallbacks($content());
   } catch (e) { UI.toast(e.message, 'err'); }
 
@@ -250,7 +250,7 @@ async function viewProducts(query) {
               <td class="row-actions">
                 <a class="icon-act" href="#/products/${p.id}/edit" title="Edit">✎</a>
                 <button class="icon-act" data-toggle="${p.id}" title="${p.is_active ? 'Archive' : 'Restore'}">${p.is_active ? '⤓' : '⤒'}</button>
-                <button class="icon-act" data-del="${p.id}" title="Delete" style="color:var(--bad)">🗑</button>
+                <button class="icon-act" data-del="${p.id}" title="Delete" style="color:var(--bad)">✕</button>
               </td>
             </tr>`).join('')}</tbody></table>`
         : '<div class="empty"><h3>No products found</h3><p>Create your first product to populate the storefront.</p></div>';
@@ -508,7 +508,7 @@ async function viewTaxonomy(kind) {
               ${isCat ? `<td class="num">${r.sort_order}</td>` : ''}
               <td class="row-actions">
                 <button class="icon-act" data-edit="${r.id}">✎</button>
-                <button class="icon-act" data-del="${r.id}" style="color:var(--bad)">🗑</button>
+                <button class="icon-act" data-del="${r.id}" style="color:var(--bad)">✕</button>
               </td>
             </tr>`).join('')}</tbody></table>`
         : `<div class="empty"><h3>No ${kind} yet</h3></div>`;
@@ -703,7 +703,7 @@ async function viewCustomers(query) {
             <td class="cell-sub">${new Date(u.created_at).toLocaleDateString()}</td>
             <td>${statusChip(u.status)}</td>
             <td class="row-actions"><a class="icon-act" href="#/customers/${u.id}" title="View">→</a>
-              <button class="icon-act" data-toggle="${u.id}" title="${u.status === 'active' ? 'Disable' : 'Enable'}">${u.status === 'active' ? '🚫' : '✅'}</button></td>
+              <button class="icon-act" data-toggle="${u.id}" title="${u.status === 'active' ? 'Disable' : 'Enable'}">${u.status === 'active' ? '⊘' : '✓'}</button></td>
           </tr>`).join('')}</tbody></table>`
       : '<div class="empty"><h3>No customers found</h3></div>';
     pager(document.getElementById('c-pager'), { page: curPage, limit: 12, total: d.total }, (n) => { location.hash = `#/customers?q=${encodeURIComponent(curQ)}&page=${n}`; });
@@ -894,10 +894,10 @@ async function viewReports() {
       const d = await API.get('/api/admin/reports');
       document.getElementById('rep-body').innerHTML = `
         <div class="kpis">
-          <div class="kpi"><div class="k-label">💰 Revenue (paid)</div><div class="k-value">${money(d.totals.revenue)}</div><div class="k-delta">across ${d.totals.orders} orders</div></div>
-          <div class="kpi"><div class="k-label">🛒 Orders</div><div class="k-value">${d.totals.orders}</div><div class="k-delta ${d.totals.pending_orders ? 'bad' : ''}">${d.totals.pending_orders} still pending</div></div>
-          <div class="kpi"><div class="k-label">📦 Stock value</div><div class="k-value">${money(d.inventory.stock_value)}</div><div class="k-delta">${d.inventory.total_units} units · ${d.inventory.total_variants} variants</div></div>
-          <div class="kpi"><div class="k-label">⚠️ Low stock</div><div class="k-value">${d.totals.low_stock}</div><div class="k-delta ${d.totals.low_stock ? 'bad' : ''}">variants at or below threshold</div></div>
+          <div class="kpi"><div class="k-label">◈ Revenue (paid)</div><div class="k-value">${money(d.totals.revenue)}</div><div class="k-delta">across ${d.totals.orders} orders</div></div>
+          <div class="kpi"><div class="k-label">▤ Orders</div><div class="k-value">${d.totals.orders}</div><div class="k-delta ${d.totals.pending_orders ? 'bad' : ''}">${d.totals.pending_orders} still pending</div></div>
+          <div class="kpi"><div class="k-label">▦ Stock value</div><div class="k-value">${money(d.inventory.stock_value)}</div><div class="k-delta">${d.inventory.total_units} units · ${d.inventory.total_variants} variants</div></div>
+          <div class="kpi"><div class="k-label">⚠ Low stock</div><div class="k-value">${d.totals.low_stock}</div><div class="k-delta ${d.totals.low_stock ? 'bad' : ''}">variants at or below threshold</div></div>
         </div>
         <div class="duo">
           <div class="panel"><div class="panel-head"><h3>Sales by month</h3><span class="cell-sub">Last 12 months</span></div>${salesChart(d.sales_by_month)}</div>

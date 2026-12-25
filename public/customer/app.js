@@ -938,7 +938,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault(); e.target.reset(); UI.toast('Thanks for subscribing!');
   });
 
-  await refreshSession().catch(() => {});
   window.addEventListener('hashchange', router);
   router();
+  refreshSession().catch(() => {});
 });

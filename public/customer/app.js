@@ -82,11 +82,6 @@ function productCard(p) {
   return `
   <div class="card" data-slug="${esc(p.slug)}">
     <a class="imgwrap" href="#/product/${esc(p.slug)}">
-      <div class="flags">
-        ${onSale ? '<span class="flag sale">SALE</span>' : ''}
-        ${p.is_new ? '<span class="flag">NEW</span>' : ''}
-        ${out ? '<span class="flag soldout">SOLD OUT</span>' : ''}
-      </div>
       <img src="${esc(p.primary_image || '')}" alt="${esc(p.name)}" loading="lazy" />
       ${out ? '' : `<button class="quickadd" data-quick="${p.id}">QUICK ADD</button>`}
     </a>

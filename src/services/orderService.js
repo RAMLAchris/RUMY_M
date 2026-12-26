@@ -39,6 +39,31 @@ async function detailMine(userId, orderId) {
   return order;
 }
 
+/**
+ * Guest order tracking: order number + the email used at checkout.
+ * Returns status only (no address, no payment or account details).
+ * Unknown order and wrong email give the same 404, so the lookup can't be used to test emails.
+ */
+async function trackGuestOrder(orderNumber, email) {
+  const repo = getRepo();
+  const on = String(orderNumber || '').trim();
+  const mail = String(email || '').trim().toLowerCase();
+  const notFound = () => httpError(404, 'No order matches those details.');
+  const row = on ? await repo.findOrderByNumber(on) : null;
+  if (!row) throw notFound();
+  const user = await repo.findUserById(row.user_id);
+  if (!user || String(user.email).toLowerCase() !== mail) throw notFound();
+  const order = await repo.getOrderDetail(row.id);
+  return {
+    order_number: order.order_number,
+    status: order.status,
+    payment_status: order.payment_status,
+    created_at: order.created_at,
+    total: order.total,
+    items: (order.items || []).map((i) => ({ product_name: i.product_name, qty: i.qty })),
+  };
+}
+
 // -------------------------------------------------------------- admin side
 async function listAdmin(query = {}) {
   return getRepo().listOrdersAdmin({
@@ -82,4 +107,4 @@ async function updateStatus(orderId, status, actorId) {
   return repo.getOrderDetail(updated.id);
 }
 
-module.exports = { listMine, detailMine, listAdmin, detailAdmin, updateStatus, TRANSITIONS };
+module.exports = { listMine, detailMine, trackGuestOrder, listAdmin, detailAdmin, updateStatus, TRANSITIONS };

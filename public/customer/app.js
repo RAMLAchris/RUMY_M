@@ -2,7 +2,7 @@
 /* ============================================================
    MY BRAND — customer website application (vanilla JavaScript)
    Hash router + views. Every piece of data comes from /api/*,
-   which reads it from the real database (PostgreSQL or MySQL).
+   which reads it from the real database (PostgreSQL).
    ============================================================ */
 
 const state = {
@@ -197,7 +197,7 @@ async function viewShop(query) {
     q: query.q || '', category: query.category || '', minPrice: query.minPrice || '',
     maxPrice: query.maxPrice || '', size: query.size || '', colour: query.colour || '',
     inStock: query.inStock || '', sort: query.sort || 'newest', page: query.page || 1,
-    new: query.new || '', featured: query.featured || '',
+    new: query.new || '', featured: query.featured || '', collection: query.collection || '',
   };
   $view().innerHTML = `
     <div class="shop-layout">
@@ -663,17 +663,50 @@ async function viewOrderDone(d) {
 /* -------------------------------------------------- orders (customer) */
 const ORDER_STEPS = ['pending', 'processing', 'shipped', 'delivered'];
 
+function trackPanelHtml() {
+  return `<div class="panel track-panel" style="margin-top:34px">
+      <h3>Track an order</h3>
+      <p class="track-sub">Enter the order number from your confirmation email and the email address used at checkout.</p>
+      <form id="track-form" class="track-form">
+        <input name="orderNumber" placeholder="Order number" autocomplete="off" required />
+        <input name="email" type="email" placeholder="Email used at checkout" autocomplete="email" required />
+        <button class="btn btn-dark" type="submit">TRACK</button>
+      </form>
+      <div id="track-result"></div>
+    </div>`;
+}
+
+function bindTrackForm() {
+  const form = document.getElementById('track-form');
+  if (!form) return;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const out = document.getElementById('track-result');
+    out.innerHTML = '<div class="skeleton" style="height:90px;margin-top:16px"></div>';
+    try {
+      const d = await API.get(`/api/orders/track?${new URLSearchParams({ orderNumber: fd.get('orderNumber'), email: fd.get('email') })}`);
+      const o = d.order;
+      out.innerHTML = `<div class="track-result">
+        <div class="oc-top"><span class="oc-no">${esc(o.order_number)}</span><span>${new Date(o.created_at).toLocaleDateString()}</span><span>${UI.money(o.total)}</span><span>${statusChip(o.status)} ${o.payment_status === 'paid' ? statusChip('paid') : ''}</span></div>
+        <div style="margin-top:10px;font-size:13.5px;color:#444">${o.items.map((i) => esc(i.product_name) + ` × ${i.qty}`).join(' · ')}</div>
+      </div>`;
+    } catch (err) {
+      out.innerHTML = `<p class="form-error" style="margin-top:14px">${esc(err.message)}</p>`;
+    }
+  });
+}
+
 async function viewOrders() {
   if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
   $view().innerHTML = '<div class="page"><h1>My Orders</h1><div class="skeleton" style="height:220px"></div></div>';
+  let listHtml;
   try {
     const d = await API.get('/api/orders/my');
     if (!d.rows.length) {
-      $view().innerHTML = '<div class="page empty"><h3>No orders yet</h3><p>When you place an order it will appear here with live tracking.</p><a class="btn btn-dark" href="#/shop">START SHOPPING</a></div>';
-      return;
-    }
-    $view().innerHTML = `<div class="page"><h1>My Orders</h1>
-      ${d.rows.map((o) => `
+      listHtml = '<div class="empty"><h3>No orders yet</h3><p>When you place an order it will appear here with live tracking.</p><a class="btn btn-dark" href="#/shop">START SHOPPING</a></div>';
+    } else {
+      listHtml = d.rows.map((o) => `
         <a class="order-card" href="#/order/${o.id}" style="display:block">
           <div class="oc-top">
             <span class="oc-no">${esc(o.order_number)}</span>
@@ -684,9 +717,11 @@ async function viewOrders() {
           <div style="margin-top:10px;font-size:13.5px;color:#444">
             ${o.items.slice(0, 3).map((i) => esc(i.product_name) + ` × ${i.qty}`).join(' · ')}${o.items.length > 3 ? ' …' : ''}
           </div>
-        </a>`).join('')}
-    </div>`;
-  } catch (e) { $view().innerHTML = `<div class="page empty"><h3>${esc(e.message)}</h3></div>`; }
+        </a>`).join('');
+    }
+  } catch (e) { listHtml = `<div class="empty"><h3>${esc(e.message)}</h3></div>`; }
+  $view().innerHTML = `<div class="page"><h1>My Orders</h1>${listHtml}${trackPanelHtml()}</div>`;
+  bindTrackForm();
 }
 
 async function viewOrder(id) {
@@ -865,17 +900,57 @@ async function doLogout() {
 }
 
 /* -------------------------------------------------- about */
-function viewAbout() {
+const ABOUT_SECTIONS = {
+  story: { title: 'Our story', body: ['My Brand is a modern fashion house built on one idea: fewer, better pieces.', 'Every collection is designed to be worn for years, styled many ways, and kept out of the landfill for as long as possible.'] },
+  sustainability: { title: 'Sustainability', body: ['We buy fewer pieces, make them to last, and only restock what sells.', 'Details of our materials and suppliers will be published here.'] },
+  stores: { title: 'Stores', body: ['My Brand is currently available to shop online.', 'Store locations will be listed here once they are confirmed.'] },
+  contact: { title: 'Contact', body: ['For help with an order, open Order tracking in the footer and enter your order number and email.', 'General enquiries contact details will be listed here.'] },
+};
+
+function viewAbout(section) {
+  const sec = ABOUT_SECTIONS[section];
+  if (sec) {
+    $view().innerHTML = `
+      <div class="page" style="max-width:720px">
+        <div class="crumb" style="margin-bottom:14px"><a href="#/about">Journal</a> / ${esc(sec.title)}</div>
+        <h1>${esc(sec.title)}</h1>
+        ${sec.body.map((p) => `<p style="font-size:15px;line-height:1.7;color:#444">${esc(p)}</p>`).join('')}
+      </div>`;
+    return;
+  }
   $view().innerHTML = `
     <div class="about-hero">
       <h1>The Journal</h1>
-      <p>My Brand is a modern fashion house built on one idea: fewer, better pieces. This site is also a complete engineering demonstration — one Express backend and one MySQL database power both this storefront and the admin panel.</p>
+      <p>My Brand is a modern fashion house built on one idea: fewer, better pieces. This site is also a complete engineering demonstration — one Express backend and one PostgreSQL database power both this storefront and the admin panel.</p>
     </div>
     <div class="about-grid">
       <div class="ag-card"><h3>Real database, real rules</h3><p>Every product, price and stock level you see is read from the database through the API. Admin changes appear here immediately — there is no separate “demo data” copy for the storefront.</p></div>
       <div class="ag-card"><h3>Safe checkout</h3><p>Stock is validated and decremented inside a database transaction with conditional updates, so two shoppers can never buy the last item at the same time.</p></div>
       <div class="ag-card"><h3>One account, everything synced</h3><p>Your bag, wishlist, addresses and orders live on your account. Signing in merges your guest bag automatically.</p></div>
     </div>`;
+}
+
+/* -------------------------------------------------- collections */
+async function viewCollections() {
+  $view().innerHTML = `
+    <div class="page">
+      <h1>Collections</h1>
+      <div id="coll-grid" class="cat-rail"><div class="skeleton" style="height:200px"></div></div>
+    </div>`;
+  const grid = document.getElementById('coll-grid');
+  try {
+    const d = await API.get('/api/collections');
+    if (!d.collections.length) {
+      grid.outerHTML = '<div class="empty"><h3>No collections yet</h3><p>Browse the full range in the shop.</p><a class="btn btn-dark" href="#/shop">SHOP ALL</a></div>';
+      return;
+    }
+    grid.innerHTML = d.collections.map((c) => `
+      <a class="cat-card" href="#/shop?collection=${esc(c.slug)}">
+        <div class="cat-img"><img src="${esc(c.image_url || '')}" alt="${esc(c.name)}" loading="lazy"/></div>
+        <span class="cat-label">${esc(c.name)}</span>
+      </a>`).join('');
+    UI.bindImgFallbacks(grid);
+  } catch (e) { grid.innerHTML = `<div class="empty"><h3>${esc(e.message)}</h3></div>`; }
 }
 
 /* ============================================================ ROUTER */
@@ -902,7 +977,8 @@ async function router() {
       case 'orders': return viewOrders();
       case 'order': return viewOrder(parts[1]);
       case 'account': return viewAccount(query.tab || 'profile');
-      case 'about': return viewAbout();
+      case 'about': return viewAbout(parts[1]);
+      case 'collections': return viewCollections();
       default: return viewHome();
     }
   } catch (e) {
@@ -929,8 +1005,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('search-drawer').hidden = true;
     location.hash = `#/shop?q=${encodeURIComponent(q)}`;
   });
-  document.getElementById('newsletter-form').addEventListener('submit', (e) => {
-    e.preventDefault(); e.target.reset(); UI.toast('Thanks for subscribing!');
+  document.getElementById('newsletter-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const email = form.elements.email.value.trim();
+    try {
+      await API.post('/api/newsletter', { email });
+      form.reset();
+      UI.toast('Thanks for subscribing!');
+    } catch (err) { UI.toast(err.message || 'Could not subscribe. Please try again.', 'err'); }
   });
 
   window.addEventListener('hashchange', router);

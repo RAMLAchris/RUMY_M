@@ -7,6 +7,7 @@ const auth = require('../controllers/authController');
 const account = require('../controllers/accountController');
 const shop = require('../controllers/shopController');
 const checkout = require('../controllers/checkoutController');
+const newsletter = require('../controllers/newsletterController');
 
 const router = express.Router();
 
@@ -30,6 +31,9 @@ router.get('/addresses', requireAuth, account.list);
 router.post('/addresses', requireAuth, addressRules, account.create);
 router.put('/addresses/:id', requireAuth, addressRules, account.update);
 router.delete('/addresses/:id', requireAuth, account.remove);
+
+// ------------------------------------------------------------ newsletter
+router.post('/newsletter', validate({ email: ['required', 'email', { max: 190 }] }), newsletter.subscribe);
 
 // --------------------------------------------------------- catalogue
 router.get('/categories', shop.listCategories);
@@ -56,6 +60,7 @@ router.post('/checkout', requireAuth, validate({
 }), checkout.placeOrder);
 
 // ------------------------------------------------------- order tracking
+router.get('/orders/track', checkout.trackOrder); // guest lookup: ?orderNumber=&email=
 router.get('/orders/my', requireAuth, checkout.listMyOrders);
 router.get('/orders/my/:id', requireAuth, checkout.myOrderDetail);
 

@@ -454,3 +454,12 @@ body {
   min-height: 100vh;
 }
 .view { background: var(--paper); min-height: 60vh; }
+
+/* Header icons (search, account, bag) sit on their own light panel. */
+.header-actions {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}

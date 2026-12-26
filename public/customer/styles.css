@@ -389,9 +389,6 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .hero-steps li + li::before { content: ''; display: block; width: 1px; height: 26px; background: #111; margin: 0 auto 6px; }
 
 .btn-dark { border-radius: 999px; padding: 14px 30px; }
-.btn-outline { display: inline-block; background: transparent; color: #111; border: 1px solid #111; padding: 13px 34px; border-radius: 999px; font-size: 12px; letter-spacing: .14em; }
-.btn-outline:hover { background: #111; color: #fff; }
-.center-cta { text-align: center; margin-top: 30px; }
 
 .promo-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 30px 4vw 0; }
 .promo-card { position: relative; display: block; height: 180px; border-radius: 22px; background: #ececec; overflow: hidden; }

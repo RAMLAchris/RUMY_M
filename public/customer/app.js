@@ -185,7 +185,6 @@ async function viewHome() {
     <section class="section">
       <div class="section-title"><small>BEST SELLERS</small></div>
       <div id="best-grid">${skeletonGrid(5)}</div>
-      <div class="center-cta"><a class="btn btn-outline" href="#/shop">VIEW ALL PRODUCTS</a></div>
     </section>
 
     <section class="refresh-banner" style="background-image:url('/img/gen/refresh-wardrobe.jpg')">

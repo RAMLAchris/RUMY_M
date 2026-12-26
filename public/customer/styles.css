@@ -444,3 +444,12 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .card .meta .name { font-size: 14px; color: #111; }
 .card .meta .price { font-size: 14px; color: #111; font-weight: 600; }
 .card .wish-btn { top: 12px; right: 12px; }
+
+/* Header: no bar background, border, shadow or blur. Logo, menu and icons stay. */
+.site-header {
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

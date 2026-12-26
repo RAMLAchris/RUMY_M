@@ -7,12 +7,12 @@
 [hidden] { display: none !important; }
 
 :root {
-  --ink: #723749;
+  --ink: #2a2622;
   --paper: #f7eee5;
-  --sand: #deb0b0;
-  --stone: #8f6472;
-  --line: #e9d8d0;
-  --accent: #a85f72;
+  --sand: #efe6da;
+  --stone: #7a7068;
+  --line: #e4d9cb;
+  --accent: #8a7f74;
   --ok: #1c7c4a;
   --warn: #b3261e;
   --radius: 2px;
@@ -70,7 +70,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 /* ---------- hero ---------- */
 .hero {
   position: relative; min-height: 560px; display: flex; align-items: center;
-  background: #a85f72; overflow: hidden;
+  background: #2a2622; overflow: hidden;
 }
 .hero img.hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 30%; }
 .hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.12) 55%, transparent 100%); }
@@ -86,7 +86,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 }
 .btn:hover { background: var(--ink); color: #fff; }
 .btn-dark { background: var(--ink); color: #fff; }
-.btn-dark:hover { background: #8a4257; }
+.btn-dark:hover { background: #4a433d; }
 .btn-light { background: #fff; border-color: #fff; color: var(--ink); }
 .btn-light:hover { background: rgba(255,255,255,.85); color: var(--ink); }
 .btn-block { width: 100%; }
@@ -209,7 +209,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .line-item .li-stock.ok { color: var(--ok); }
 .line-item .li-stock.bad { color: var(--warn); }
 .li-actions { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
-.link-btn { background: none; border: 0; padding: 0; font-size: 12.5px; text-decoration: underline; color: #6e4a57; }
+.link-btn { background: none; border: 0; padding: 0; font-size: 12.5px; text-decoration: underline; color: #6b6158; }
 .link-btn:hover { color: var(--ink); }
 .summary-card { background: var(--sand); padding: 24px; position: sticky; top: 90px; }
 .summary-card h3 { margin: 0 0 16px; font-size: 20px; }
@@ -235,7 +235,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
   padding: 11px 12px; border: 1px solid var(--line); font-size: 14px; font-family: inherit; background: #fff;
 }
 .field input:focus, .field textarea:focus { outline: none; border-color: var(--ink); }
-.pay-box { border: 1px dashed var(--line); padding: 14px; font-size: 13px; color: #6e4a57; background: #fdf6f1; }
+.pay-box { border: 1px dashed var(--line); padding: 14px; font-size: 13px; color: #6b6158; background: #ffffff; }
 .pay-box label { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; color: var(--ink); }
 
 /* ---------- account / orders ---------- */
@@ -265,7 +265,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 /* ---------- about ---------- */
 .about-hero { background: var(--sand); padding: 70px 5vw; text-align: center; }
 .about-hero h1 { font-size: clamp(34px, 4vw, 54px); margin: 0 0 14px; }
-.about-hero p { max-width: 620px; margin: 0 auto; color: #6e4a57; }
+.about-hero p { max-width: 620px; margin: 0 auto; color: #6b6158; }
 .about-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; padding: 46px 5vw; }
 .about-grid .ag-card { background: var(--sand); padding: 28px; }
 .about-grid h3 { margin-top: 0; }
@@ -298,9 +298,9 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .trust-row span { display: inline-flex; align-items: center; gap: 6px; }
 .footer-cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; padding: 42px 5vw 26px; }
 .footer-cols h4 { font-size: 11.5px; letter-spacing: .18em; margin: 0 0 14px; font-family: var(--font-sans); }
-.footer-cols a { display: block; font-size: 13.5px; color: #6e4a57; padding: 4px 0; }
+.footer-cols a { display: block; font-size: 13.5px; color: #6b6158; padding: 4px 0; }
 .footer-cols a:hover { color: var(--ink); }
-.newsletter p { font-size: 13px; color: #6e4a57; margin: 0 0 10px; }
+.newsletter p { font-size: 13px; color: #6b6158; margin: 0 0 10px; }
 .newsletter form { display: flex; }
 .newsletter input { flex: 1; padding: 11px; border: 1px solid var(--line); font-size: 13.5px; }
 .newsletter button { background: var(--ink); color: #fff; border: 0; padding: 0 16px; font-size: 11px; letter-spacing: .12em; }

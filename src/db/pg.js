@@ -16,6 +16,8 @@ const { money, pagination, orderNumber, slugify } = require('../utils/helpers');
 
 const effPriceSQL = 'COALESCE(p.discount_price, p.price)';
 
+let NEWSLETTER_READY = false;
+
 class PgRepo {
   constructor(conn = null) {
     this.mode = 'postgres';
@@ -575,6 +577,15 @@ class PgRepo {
 
   // --------------------------------------------------------------- orders
   async findOrderByNumber(on) { return this._get('SELECT * FROM orders WHERE order_number = ?', [on]); }
+  /** Newsletter signup. The table is created on first use, so no manual migration is needed. */
+  async addNewsletterSubscriber(email) {
+    if (!NEWSLETTER_READY) {
+      await this._run("CREATE TABLE IF NOT EXISTS newsletter_subscribers (id BIGSERIAL PRIMARY KEY, email VARCHAR(190) NOT NULL UNIQUE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+      NEWSLETTER_READY = true;
+    }
+    await this._run("INSERT INTO newsletter_subscribers (email) VALUES (?) ON CONFLICT (email) DO NOTHING", [email]);
+    return true;
+  }
   async findOrderById(id) { return this._get('SELECT * FROM orders WHERE id = ?', [Number(id)]); }
   async getOrderItems(orderId) {
     return this._run('SELECT * FROM order_items WHERE order_id = ? ORDER BY id', [Number(orderId)]);

@@ -21,4 +21,8 @@ const myOrderDetail = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { order: await orders.detailMine(req.user.id, req.params.id) } });
 });
 
-module.exports = { summary, placeOrder, listMyOrders, myOrderDetail };
+const trackOrder = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: { order: await orders.trackGuestOrder(req.query.orderNumber, req.query.email) } });
+});
+
+module.exports = { summary, placeOrder, listMyOrders, myOrderDetail, trackOrder };

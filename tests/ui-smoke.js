@@ -90,8 +90,8 @@ async function loadPage(path, label) {
   // navigate to shop
   dom.window.location.hash = '#/shop?category=women';
   ok = await waitFor(() => doc.querySelector('#results .grid .card'));
-  check('shop page lists products with filters', !!ok, JSON.stringify(errors).slice(0, 300));
-  check('shop: filter sidebar present', !!doc.getElementById('f-cats'));
+  check('shop page lists products', !!ok, JSON.stringify(errors).slice(0, 300));
+  check('shop: filter sidebar removed, sort kept', !doc.getElementById('f-cats') && !!doc.getElementById('f-sort'));
 
   // product detail
   const firstCard = doc.querySelector('#results .card');

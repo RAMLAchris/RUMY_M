@@ -201,21 +201,6 @@ async function viewShop(query) {
   };
   $view().innerHTML = `
     <div class="shop-layout">
-      <aside class="filters" id="filters">
-        <div class="fgroup"><h4>CATEGORY</h4><div id="f-cats" class="skeleton" style="height:90px"></div></div>
-        <div class="fgroup"><h4>PRICE</h4>
-          <div class="price-row">
-            <input type="number" id="f-min" placeholder="Min" value="${esc(q.minPrice)}" min="0"/>
-            <input type="number" id="f-max" placeholder="Max" value="${esc(q.maxPrice)}" min="0"/>
-          </div>
-        </div>
-        <div class="fgroup"><h4>SIZE</h4><div id="f-sizes"></div></div>
-        <div class="fgroup"><h4>COLOUR</h4><div id="f-colours"></div></div>
-        <div class="fgroup"><h4>AVAILABILITY</h4>
-          <label><input type="checkbox" id="f-stock" ${q.inStock ? 'checked' : ''}/> In stock only</label>
-        </div>
-        <div class="fgroup" style="border:0"><button class="btn btn-block btn-sm" id="f-clear">CLEAR ALL FILTERS</button></div>
-      </aside>
       <section>
         <div class="results-bar">
           <div id="result-count" style="color:var(--stone);font-size:13.5px">Loading…</div>
@@ -232,45 +217,11 @@ async function viewShop(query) {
       </section>
     </div>`;
 
-  // category list
-  try {
-    const cats = await API.get('/api/categories');
-    document.getElementById('f-cats').innerHTML = cats.categories.map((c) => `
-      <label><input type="radio" name="fcat" value="${esc(c.slug)}" ${q.category === c.slug ? 'checked' : ''}/> ${esc(c.name)}</label>`).join('')
-      + `<label><input type="radio" name="fcat" value="" ${!q.category ? 'checked' : ''}/> All</label>`;
-  } catch (_) { /* ignore */ }
-
-  const sizes = q.size ? q.size.split(',') : [];
-  const colours = q.colour ? q.colour.split(',') : [];
-  document.getElementById('f-sizes').innerHTML = ALL_SIZES.map((s) =>
-    `<label><input type="checkbox" class="f-size" value="${esc(s)}" ${sizes.includes(s) ? 'checked' : ''}/> ${esc(s)}</label>`).join('');
-  document.getElementById('f-colours').innerHTML = ALL_COLOURS.map((c) =>
-    `<label><input type="checkbox" class="f-colour" value="${esc(c)}" ${colours.includes(c) ? 'checked' : ''}/> ${esc(c)}</label>`).join('');
-
-  const collect = () => {
-    const next = { ...q };
-    next.category = (UI.qs('input[name="fcat"]:checked') || {}).value || '';
-    next.minPrice = document.getElementById('f-min').value;
-    next.maxPrice = document.getElementById('f-max').value;
-    next.size = UI.qsa('.f-size:checked').map((i) => i.value).join(',');
-    next.colour = UI.qsa('.f-colour:checked').map((i) => i.value).join(',');
-    next.inStock = document.getElementById('f-stock').checked ? '1' : '';
-    next.sort = document.getElementById('f-sort').value;
-    next.page = 1;
-    return next;
-  };
   const push = (next) => {
     const qs = Object.entries(next).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
     location.hash = `#/shop${qs ? '?' + qs : ''}`;
   };
-  const debounce = (fn, ms = 450) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-  const apply = debounce(() => push(collect()));
-
-  UI.qsa('input[name="fcat"], .f-size, .f-colour, #f-stock').forEach((i) => i.addEventListener('change', apply));
-  document.getElementById('f-min').addEventListener('input', apply);
-  document.getElementById('f-max').addEventListener('input', apply);
-  document.getElementById('f-sort').addEventListener('change', () => push(collect()));
-  document.getElementById('f-clear').addEventListener('click', () => { location.hash = '#/shop'; });
+  document.getElementById('f-sort').addEventListener('change', (e) => push({ ...q, sort: e.target.value, page: 1 }));
 
   // active filter chips
   const chips = [];

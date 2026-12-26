@@ -304,3 +304,24 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
   .trio, .form-grid { grid-template-columns: 1fr; }
   .content { padding: 18px 14px 40px; }
 }
+
+/* small screens: phones from 320px up */
+@media (max-width: 720px) {
+  .topbar { flex-wrap: wrap; padding: 12px 14px; gap: 10px; }
+  .search-wrap { width: 100%; }
+  .top-right { margin-left: auto; }
+  .page-head h1 { font-size: 20px; }
+  .toolbar input[type="search"] { min-width: 0; width: 100%; flex: 1 1 100%; }
+  .variant-row { grid-template-columns: 1fr 1fr; }
+  .variant-del { justify-self: end; }
+  .panel { padding: 14px; }
+  .modal { padding: 20px; }
+  .modal-actions { flex-wrap: wrap; }
+  .login-card { padding: 28px 22px; }
+  .tl-step { font-size: 9.5px; letter-spacing: 0; }
+}
+@media (max-width: 380px) {
+  .kpis { grid-template-columns: 1fr; }
+  .kpi .k-value { font-size: 22px; }
+  .variant-row { grid-template-columns: 1fr; }
+}

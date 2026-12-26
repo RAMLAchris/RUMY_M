@@ -160,21 +160,6 @@ async function viewHome() {
       <ol class="hero-steps" aria-hidden="true"><li>01</li><li>02</li><li>03</li></ol>
     </section>
 
-    <section class="promo-row">
-      <a class="promo-card" href="#/shop?category=men">
-        <div class="promo-text"><h3>MEN</h3><p>UP TO 40% OFF</p><span>SHOP NOW →</span></div>
-        <img src="/img/gen/promo-men.jpg" alt="Men" />
-      </a>
-      <a class="promo-card" href="#/shop?category=women">
-        <div class="promo-text"><h3>WOMEN</h3><p>UP TO 40% OFF</p><span>SHOP NOW →</span></div>
-        <img src="/img/gen/promo-women.jpg" alt="Women" />
-      </a>
-      <a class="promo-card" href="#/shop?q=kids">
-        <div class="promo-text"><h3>KIDS</h3><p>UP TO 40% OFF</p><span>SHOP NOW →</span></div>
-        <img src="/img/gen/promo-kids.jpg" alt="Kids" />
-      </a>
-    </section>
-
     <section class="section cat-section">
       <div class="section-title"><small>TOP CATEGORIES</small><h2>Shop By Category</h2></div>
       <div class="cat-circles">

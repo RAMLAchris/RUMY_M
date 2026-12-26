@@ -101,7 +101,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 
 /* category rail */
 .cat-rail {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
 }
 .cat-card { display: block; text-decoration: none; color: var(--ink); }
 .cat-card .cat-img {
@@ -334,7 +334,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
   .logo { flex: 1; justify-content: center; text-align: center; font-size: 21px; }
   .logo img { height: 30px; width: 30px; }
   .grid { grid-template-columns: repeat(2, 1fr); }
-  .cat-rail { grid-template-columns: 1fr; }
+  .cat-rail { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .about-grid { grid-template-columns: 1fr; }
   .shop-layout, .bag-layout, .checkout-layout, .acct-layout { grid-template-columns: 1fr; }
   .filters { order: 2; }

@@ -440,3 +440,10 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
   .refresh-copy { margin: 20px; width: auto; }
   .cat-circles { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Product cards: reference style (rounded photo, heart, name, price) */
+.card .imgwrap { border-radius: 16px; aspect-ratio: 4 / 5; }
+.card .meta .cat { display: none; }
+.card .meta .name { font-size: 14px; color: #111; }
+.card .meta .price { font-size: 14px; color: #111; font-weight: 600; }
+.card .wish-btn { top: 12px; right: 12px; }

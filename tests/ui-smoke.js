@@ -71,11 +71,11 @@ async function loadPage(path, label) {
   console.log('— storefront —');
   let { dom, errors } = await loadPage('/', 'home');
   let doc = dom.window.document;
-  let ok = await waitFor(() => doc.querySelector('#new-grid .grid .card'));
-  check('home renders hero + new arrivals from API', !!ok, JSON.stringify(errors).slice(0, 400));
+  let ok = await waitFor(() => doc.querySelector('#best-grid .grid .card'));
+  check('home renders hero + best sellers from API', !!ok, JSON.stringify(errors).slice(0, 400));
   check('home: no JS errors', errors.length === 0, JSON.stringify(errors).slice(0, 400));
-  await waitFor(() => doc.querySelector('#cat-rail .cat-card img'));
-  check('home: category rail loaded', !!doc.querySelector('#cat-rail .cat-card img'));
+  await waitFor(() => doc.querySelector('.cat-circles .cat-circle img'));
+  check('home: category circles rendered', !!doc.querySelector('.cat-circles .cat-circle img'));
   check('storefront has NO sign-in page/modal',
     !doc.getElementById('auth-modal') && !/Sign in\s*\/\s*Create account/i.test(doc.body.textContent));
   check('search drawer hidden by CSS (computed display none)',

@@ -232,8 +232,15 @@ const check = (name, cond, extra = '') => {
 
   console.log('— isolation & misc —');
   // an order belonging to a DIFFERENT customer (seeded demo customer) must be invisible
-  const allOrders = (await req('GET', '/api/admin/orders?limit=50', { jar: adm })).json.data.rows;
-  const foreign = allOrders.find((o) => o.customer_email === 'customer@mybrand.com');
+  // page through the admin list: earlier test runs accumulate orders, so the
+  // seeded customer's order may not be on the first page
+  let foreign = null;
+  for (let page = 1; page <= 20 && !foreign; page++) {
+    const rows = (await req('GET', `/api/admin/orders?limit=100&page=${page}`, { jar: adm })).json.data.rows;
+    if (!rows.length) break;
+    foreign = rows.find((o) => o.customer_email === 'customer@mybrand.com') || null;
+  }
+  if (!foreign) throw new Error('seeded customer order not found in admin order list');
   r = await req('GET', `/api/orders/my/${foreign.id}`, { jar: cust });
   check("other customers' orders are 404", r.status === 404, `got ${r.status}`);
   r = await req('POST', '/api/auth/login', { jar: makeJar(), body: { email: EMAIL, password: 'wrong' } });

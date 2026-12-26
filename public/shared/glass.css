@@ -18,8 +18,8 @@
 html, body {
   background:
     radial-gradient(900px 500px at 12% -8%, #ffffff 0%, rgba(255,255,255,0) 60%),
-    radial-gradient(800px 600px at 110% 20%, #fbf7f1 0%, rgba(251,247,241,0) 60%),
-    linear-gradient(180deg, #f3e9dc 0%, #ebdfcf 100%);
+    radial-gradient(800px 600px at 110% 20%, #f7f7f7 0%, rgba(251,247,241,0) 60%),
+    linear-gradient(180deg, #f0f0f0 0%, #e4e4e4 100%);
   background-attachment: fixed;
   min-height: 100%;
 }
@@ -70,14 +70,14 @@ table.data { border-radius: 18px; overflow: hidden; }
 .btn, .btn-dark, .btn-light, .btn.ghost, .btn.danger {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 6px 18px rgba(92,74,56,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 6px 18px rgba(0,0,0,.12);
   transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
 }
 .btn:active { transform: translateY(1px); }
 
 /* Primary: warm taupe glass (beige family, no blue). */
 .btn-dark, .btn.dark, .btn:not(.ghost):not(.danger):not(.btn-light) {
-  background: linear-gradient(180deg, rgba(138,127,116,.95) 0%, rgba(42,38,34,.96) 100%);
+  background: linear-gradient(180deg, rgba(60,60,60,.95) 0%, rgba(17,17,17,.96) 100%);
   color: #fff;
   border: 1px solid rgba(255,255,255,.35);
 }
@@ -107,7 +107,7 @@ table.data { border-radius: 18px; overflow: hidden; }
 .variant-row input {
   background: rgba(255,255,255,.7);
   border: 1px solid var(--glass-line);
-  box-shadow: inset 0 1px 2px rgba(92,74,56,.06);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.06);
 }
 .search-form input, .toolbar input, .toolbar select, .results-bar select,
 .search-wrap { border-radius: var(--glass-pill); }
@@ -118,7 +118,7 @@ table.data { border-radius: 18px; overflow: hidden; }
 .field select:focus, .login-card input:focus, .toolbar input:focus {
   outline: none;
   border-color: var(--stone);
-  box-shadow: 0 0 0 3px rgba(138,127,116,.18);
+  box-shadow: 0 0 0 3px rgba(60,60,60,.18);
 }
 
 /* ---------- segmented controls and tabs: glass pills ---------- */
@@ -133,35 +133,35 @@ table.data { border-radius: 18px; overflow: hidden; }
 .seg button.on {
   background: #fff;
   color: var(--ink);
-  box-shadow: 0 2px 8px rgba(92,74,56,.16), inset 0 1px 0 #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.16), inset 0 1px 0 #fff;
 }
 .auth-tabs { border-bottom-color: var(--glass-line); }
 .acct-nav button { border-radius: var(--glass-pill); padding-left: 16px; }
 .acct-nav button.on { background: rgba(255,255,255,.85); box-shadow: var(--glass-shadow); }
 .side-nav a { border-radius: var(--glass-pill); }
-.side-nav a.on { background: #fff; color: var(--ink); box-shadow: 0 4px 14px rgba(92,74,56,.14); }
+.side-nav a.on { background: #fff; color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.14); }
 .rail-nav a.on { background: #fff; color: var(--ink); }
 .chip, .flag { border-radius: var(--glass-pill); }
 .chip { background: rgba(255,255,255,.7); }
-.chip.on { background: linear-gradient(180deg, rgba(138,127,116,.95), rgba(42,38,34,.96)); color: #fff; }
+.chip.on { background: linear-gradient(180deg, rgba(60,60,60,.95), rgba(17,17,17,.96)); color: #fff; }
 
 /* ---------- toggles and checkboxes ---------- */
 .checks input, .addr-card input { accent-color: var(--ink); }
 .checks label, .ship-opt, .addr-card { cursor: pointer; }
 .addr-card.on, .ship-opt.on, .swatch.on {
-  border-color: rgba(42,38,34,.75);
-  box-shadow: inset 0 0 0 1px rgba(42,38,34,.75), 0 6px 16px rgba(92,74,56,.12);
+  border-color: rgba(17,17,17,.75);
+  box-shadow: inset 0 0 0 1px rgba(17,17,17,.75), 0 6px 16px rgba(0,0,0,.12);
 }
 .swatch, .thumbs button, .qty button { border-radius: 14px; }
 
 /* ---------- product and category cards ---------- */
 .card .imgwrap, .cat-card .cat-img, .pdp-gallery .main-img, .line-item .thumb {
   border-radius: 22px;
-  box-shadow: 0 10px 24px rgba(92,74,56,.10);
+  box-shadow: 0 10px 24px rgba(0,0,0,.10);
 }
 .card .meta .name { font-weight: 500; }
 .wish-btn { background: rgba(255,255,255,.85); border: 1px solid var(--glass-edge); }
-.wish-btn.on { background: linear-gradient(180deg, rgba(138,127,116,.95), rgba(42,38,34,.96)); }
+.wish-btn.on { background: linear-gradient(180deg, rgba(60,60,60,.95), rgba(17,17,17,.96)); }
 
 /* ---------- admin shell: frosted side and rail ---------- */
 .side {
@@ -176,11 +176,11 @@ table.data { border-radius: 18px; overflow: hidden; }
 .side-nav a { color: var(--ink-2); }
 .side-nav a:hover { background: rgba(255,255,255,.7); color: var(--ink); }
 .side-nav a.on { background: #fff; color: var(--ink); }
-.pill { background: rgba(138,127,116,.22); color: var(--ink); }
+.pill { background: rgba(60,60,60,.22); color: var(--ink); }
 .pill.hot { background: #b3261e; color: #fff; }
 .mode-note { color: var(--muted); border-top-color: var(--glass-line); }
 .rail {
-  background: rgba(42,38,34,.92);
+  background: rgba(17,17,17,.92);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }

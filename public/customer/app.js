@@ -137,52 +137,78 @@ function skeletonGrid(n = 8) {
 
 /* -------------------------------------------------- home */
 async function viewHome() {
+  const cats = [
+    { name: 'Shirts', q: 'shirt', img: '/img/gen/cat-shirts.jpg' },
+    { name: 'T-Shirts', q: 't-shirt', img: '/img/gen/cat-tshirts.jpg' },
+    { name: 'Jeans', q: 'jeans', img: '/img/gen/cat-jeans.jpg' },
+    { name: 'Dresses', q: 'dress', img: '/img/gen/cat-dresses.jpg' },
+    { name: 'Kurtas', q: 'kurta', img: '/img/gen/cat-kurtas.jpg' },
+    { name: 'Jackets', q: 'jacket', img: '/img/gen/cat-jackets.jpg' },
+    { name: 'Accessories', q: '', cat: 'accessories', img: '/img/gen/cat-accessories.jpg' },
+  ];
+  const catHref = (c) => c.cat ? `#/shop?category=${c.cat}` : `#/shop?q=${encodeURIComponent(c.q)}`;
+
   $view().innerHTML = `
-    <section class="hero">
-      <img class="hero-bg" src="/img/hero.jpg" alt="Spring Summer campaign" />
+    <section class="hero hero-home">
+      <img class="hero-bg" src="/img/gen/hero-men.jpg" alt="New collection" />
       <div class="hero-copy">
-        <div class="hero-kicker">Spring / Summer 2026</div>
-        <h1>Timeless Design.<br/>Modern Essence.</h1>
-        <p>Discover effortless pieces crafted for a life well-lived — tailoring, knitwear and accessories in natural fabrics.</p>
-        <div class="hero-ctas">
-          <a class="btn btn-light" href="#/shop?category=women">SHOP WOMEN</a>
-          <a class="btn btn-dark" href="#/shop?category=men" style="border-color:#111">SHOP MEN</a>
-        </div>
+        <div class="hero-kicker">New Collection</div>
+        <h1>Dress<br/>Better. Live<br/>Better.</h1>
+        <p>Timeless styles. Premium fabrics. Made for every you.</p>
+        <a class="btn btn-dark" href="#/shop?sort=newest&new=1">SHOP NEW ARRIVALS</a>
+      </div>
+      <ol class="hero-steps" aria-hidden="true"><li>01</li><li>02</li><li>03</li></ol>
+    </section>
+
+    <section class="promo-row">
+      <a class="promo-card" href="#/shop?category=men">
+        <div class="promo-text"><h3>MEN</h3><p>UP TO 40% OFF</p><span>SHOP NOW →</span></div>
+        <img src="/img/gen/promo-men.jpg" alt="Men" />
+      </a>
+      <a class="promo-card" href="#/shop?category=women">
+        <div class="promo-text"><h3>WOMEN</h3><p>UP TO 40% OFF</p><span>SHOP NOW →</span></div>
+        <img src="/img/gen/promo-women.jpg" alt="Women" />
+      </a>
+      <a class="promo-card" href="#/shop?q=kids">
+        <div class="promo-text"><h3>KIDS</h3><p>UP TO 40% OFF</p><span>SHOP NOW →</span></div>
+        <img src="/img/gen/promo-kids.jpg" alt="Kids" />
+      </a>
+    </section>
+
+    <section class="section cat-section">
+      <div class="section-title"><small>TOP CATEGORIES</small><h2>Shop By Category</h2></div>
+      <div class="cat-circles">
+        ${cats.map((c) => `<a class="cat-circle" href="${catHref(c)}"><span class="ring"><img src="${c.img}" alt="${esc(c.name)}" loading="lazy"/></span><span class="cc-label">${esc(c.name)}</span></a>`).join('')}
       </div>
     </section>
 
     <section class="section">
-      <div class="section-head"><h2>Shop by Category</h2><a href="#/shop">VIEW ALL</a></div>
-      <div class="cat-rail" id="cat-rail"><div class="cat-card skeleton"></div><div class="cat-card skeleton"></div><div class="cat-card skeleton"></div></div>
+      <div class="section-title"><small>BEST SELLERS</small></div>
+      <div id="best-grid">${skeletonGrid(5)}</div>
+      <div class="center-cta"><a class="btn btn-outline" href="#/shop">VIEW ALL PRODUCTS</a></div>
     </section>
 
-    <section class="section">
-      <div class="section-head"><h2>New Arrivals</h2><a href="#/shop?sort=newest&new=1">VIEW ALL</a></div>
-      <div id="new-grid">${skeletonGrid(4)}</div>
+    <section class="refresh-banner" style="background-image:url('/img/gen/refresh-wardrobe.jpg')">
+      <div class="refresh-copy">
+        <small>NEW SEASON. NEW YOU.</small>
+        <h2>Refresh Your<br/>Wardrobe</h2>
+        <p>Explore the latest styles curated for the season.</p>
+        <a class="btn btn-dark" href="#/shop?sort=newest&new=1">EXPLORE COLLECTION</a>
+      </div>
     </section>
 
-    <section class="section" style="background:var(--sand);margin:30px 0 0;padding-bottom:54px">
-      <div class="section-head"><h2>Featured</h2><a href="#/shop?featured=1">VIEW ALL</a></div>
-      <div id="feat-grid">${skeletonGrid(4)}</div>
+    <section class="features-row">
+      <div class="feat"><span class="feat-ic">◆</span><div><strong>PREMIUM QUALITY</strong><p>Finest fabrics, crafted for comfort</p></div></div>
+      <div class="feat"><span class="feat-ic">↺</span><div><strong>EASY RETURNS</strong><p>Simple returns within 7 days</p></div></div>
+      <div class="feat"><span class="feat-ic">▣</span><div><strong>SECURE PAYMENTS</strong><p>100% secure payment gateway</p></div></div>
+      <div class="feat"><span class="feat-ic">☏</span><div><strong>CUSTOMER SUPPORT</strong><p>We're here to help you anytime</p></div></div>
     </section>`;
 
   try {
-    const cats = await API.get('/api/categories');
-    document.getElementById('cat-rail').innerHTML = cats.categories.map((c) => `
-      <a class="cat-card" href="#/shop?category=${esc(c.slug)}">
-        <div class="cat-img"><img src="${esc(c.image_url || '')}" alt="${esc(c.name)}" loading="lazy"/></div>
-        <span class="cat-label">${esc(c.name)}</span>
-      </a>`).join('');
-    UI.bindImgFallbacks(document.getElementById('cat-rail'));
-  } catch (e) { UI.toast(e.message, 'err'); }
-
-  try {
-    const [n, f] = await Promise.all([
-      API.get('/api/products?sort=newest&new=1&limit=4'),
-      API.get('/api/products?featured=1&limit=4'),
-    ]);
-    document.getElementById('new-grid').innerHTML = n.rows.length ? `<div class="grid">${n.rows.map(productCard).join('')}</div>` : '<div class="empty">No new arrivals yet.</div>';
-    document.getElementById('feat-grid').innerHTML = f.rows.length ? `<div class="grid">${f.rows.map(productCard).join('')}</div>` : '<div class="empty">Nothing featured yet.</div>';
+    const b = await API.get('/api/products?featured=1&limit=5');
+    document.getElementById('best-grid').innerHTML = b.rows.length
+      ? `<div class="grid grid-5">${b.rows.map(productCard).join('')}</div>`
+      : '<div class="empty">No best sellers yet.</div>';
     bindCardActions($view());
     UI.bindImgFallbacks($view());
   } catch (e) { UI.toast(e.message, 'err'); }

@@ -957,13 +957,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('menu-toggle').addEventListener('click', () => document.getElementById('main-nav').classList.toggle('open'));
   document.getElementById('search-toggle').addEventListener('click', () => {
     const d = document.getElementById('search-drawer');
-    d.hidden = !d.hidden;
-    if (!d.hidden) document.getElementById('search-input').focus();
+    const open = d.classList.toggle('open');
+    if (open) setTimeout(() => document.getElementById('search-input').focus(), 180);
   });
   document.getElementById('search-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const q = document.getElementById('search-input').value.trim();
-    document.getElementById('search-drawer').hidden = true;
+    document.getElementById('search-drawer').classList.remove('open');
     location.hash = `#/shop?q=${encodeURIComponent(q)}`;
   });
   document.getElementById('newsletter-form').addEventListener('submit', async (e) => {

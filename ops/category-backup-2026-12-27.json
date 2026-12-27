@@ -1,0 +1,22 @@
+{
+  "note": "Backup taken before deleting categories Women, Men, Accessories (mybrand, rzefdwttfgghpbrwktnt). products.category_id is ON DELETE SET NULL, so the products are kept but become uncategorised. To restore, re-insert these categories with the same ids and set products.category_id back.",
+  "categories": [
+    {"id": 1, "name": "Women", "slug": "women", "description": "Dresses, tailoring and knitwear for women.", "image_url": "/img/gen/cat-women.jpg", "sort_order": 1},
+    {"id": 2, "name": "Men", "slug": "men", "description": "Shirts, jackets and essentials for men.", "image_url": "/img/gen/cat-men.jpg", "sort_order": 2},
+    {"id": 3, "name": "Accessories", "slug": "accessories", "description": "Bags, eyewear, watches and finishing touches.", "image_url": "/img/gen/cat-accessories.jpg", "sort_order": 3}
+  ],
+  "product_categories": [
+    {"id": 1, "slug": "oversized-wool-coat", "category_id": 1},
+    {"id": 2, "slug": "double-faced-jacket", "category_id": 2},
+    {"id": 3, "slug": "silk-relaxed-shirt", "category_id": 1},
+    {"id": 4, "slug": "lightweight-knit", "category_id": 2},
+    {"id": 5, "slug": "pleated-midi-dress", "category_id": 1},
+    {"id": 6, "slug": "straight-leg-jeans", "category_id": 1},
+    {"id": 7, "slug": "essential-cotton-tee", "category_id": 2},
+    {"id": 8, "slug": "tailored-wool-blazer", "category_id": 2},
+    {"id": 9, "slug": "leather-tote-bag", "category_id": 3},
+    {"id": 10, "slug": "acetate-sunglasses", "category_id": 3},
+    {"id": 11, "slug": "minimalist-watch-36mm", "category_id": 3},
+    {"id": 12, "slug": "leather-sneakers", "category_id": 3}
+  ]
+}

@@ -969,6 +969,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const open = d.classList.toggle('open');
     if (open) setTimeout(() => document.getElementById('search-input').focus(), 180);
   });
+  // live search: results update as the visitor types (debounced)
+  let searchTimer = null;
+  document.getElementById('search-input').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    const q = e.target.value.trim();
+    searchTimer = setTimeout(() => {
+      const target = `#/shop${q ? `?q=${encodeURIComponent(q)}` : ''}`;
+      if (location.hash !== target) location.replace(target);
+    }, 300);
+  });
   document.getElementById('search-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const q = document.getElementById('search-input').value.trim();

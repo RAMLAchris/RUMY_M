@@ -195,7 +195,7 @@ const check = (name, cond, extra = '') => {
   r = await req('POST', '/api/wishlist/items', { jar: open, body: { productId: gProduct.id } });
   check('wishlist works on an open session', r.status === 201);
   await req('DELETE', `/api/wishlist/items/${gProduct.id}`, { jar: open });
-  const openVariant = gProduct.variants.find((v) => v.stock > 3) || gProduct.variants[0];
+  const openVariant = gProduct.variants.find((v) => v.stock > 3) || gProduct.variants.find((v) => v.stock > 0) || gProduct.variants[0];
   r = await req('POST', '/api/cart/items', { jar: open, body: { variantId: openVariant.id, qty: 1 } });
   check('bag works on an open session', r.status === 201);
   r = await req('POST', '/api/checkout', { jar: open, body: { addressId: openAddressId, shippingMethod: 'standard', payment: { simulate: 'success' } } });

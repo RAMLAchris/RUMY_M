@@ -457,6 +457,7 @@ body {
 
 /* Header icons (search, account, bag) sit on their own light panel. */
 .header-actions {
+  margin-left: auto; flex-shrink: 0;
   background: #ffffff;
   border: 1px solid var(--line);
   border-radius: 999px;

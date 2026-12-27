@@ -498,3 +498,6 @@ body {
 /* Product page back link */
 .pdp-back { display: inline-block; margin: 18px 0 0 4vw; font-size: 12px; letter-spacing: .12em; color: var(--ink); text-decoration: none; }
 .pdp-back:hover { text-decoration: underline; }
+
+/* Menu links are hidden (see above), so the mobile menu button has nothing to open. */
+.menu-toggle { display: none !important; }

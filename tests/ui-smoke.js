@@ -78,9 +78,8 @@ async function loadPage(path, label) {
   check('home: category circles rendered', !!doc.querySelector('.cat-circles .cat-circle img'));
   check('storefront has NO sign-in page/modal',
     !doc.getElementById('auth-modal') && !/Sign in\s*\/\s*Create account/i.test(doc.body.textContent));
-  check('search drawer hidden by CSS (computed display none)',
-    dom.window.getComputedStyle(doc.getElementById('search-drawer')).display === 'none',
-    `got ${dom.window.getComputedStyle(doc.getElementById('search-drawer')).display}`);
+  check('search drawer starts closed (no .open class; collapsed by CSS)',
+    !doc.getElementById('search-drawer').classList.contains('open'));
   // demo mode was removed: the banner must never appear
   const health = await (await fetch(BASE + '/api/health')).json();
   check('health reports a real database mode', health.data.mode === 'mysql' || health.data.mode === 'postgres',

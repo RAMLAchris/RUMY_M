@@ -299,6 +299,7 @@ async function viewProduct(slug) {
       : `<div class="stock-line ok">In stock — ${v.stock} available</div>`;
 
     $view().innerHTML = `
+      <a class="pdp-back" href="#/shop" data-pdp-back>&larr; BACK</a>
       <div class="pdp">
         <div class="pdp-gallery">
           <div class="main-img"><img src="${esc((p.images[sel.img] || {}).url || p.primary_image || '')}" alt="${esc(p.name)}"/></div>
@@ -952,6 +953,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('year').textContent = new Date().getFullYear();
 
   // no sign-in page: identity (when needed) comes from the open-session API
+
+  // product page back button: return to the previous page, or the shop
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pdp-back]');
+    if (!b) return;
+    e.preventDefault();
+    if (history.length > 1) history.back(); else location.hash = '#/shop';
+  });
 
   // header wiring
   document.getElementById('menu-toggle').addEventListener('click', () => document.getElementById('main-nav').classList.toggle('open'));

@@ -83,7 +83,7 @@ function productCard(p) {
   <div class="card" data-slug="${esc(p.slug)}">
     <a class="imgwrap" href="#/product/${esc(p.slug)}">
       <img src="${esc(p.primary_image || '')}" alt="${esc(p.name)}" loading="lazy" />
-      ${out ? '' : `<button class="quickadd" data-quick="${p.id}">QUICK ADD</button>`}
+      ${out ? '' : `<button class="quickadd" data-quick="${p.id}" aria-label="Add ${esc(p.name)} to bag">ADD TO BAG</button>`}
     </a>
     <button class="wish-btn ${wished ? 'on' : ''}" data-wish="${p.id}" title="Wishlist">${wished ? '♥' : '♡'}</button>
     <a class="meta" href="#/product/${esc(p.slug)}">

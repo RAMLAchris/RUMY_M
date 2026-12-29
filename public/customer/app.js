@@ -299,7 +299,6 @@ async function viewProduct(slug) {
       : `<div class="stock-line ok">In stock — ${v.stock} available</div>`;
 
     $view().innerHTML = `
-      <a class="pdp-back" href="#/shop" data-pdp-back>&larr; BACK</a>
       <div class="pdp">
         <div class="pdp-gallery">
           <div class="main-img"><img src="${esc((p.images[sel.img] || {}).url || p.primary_image || '')}" alt="${esc(p.name)}"/></div>
@@ -928,6 +927,8 @@ async function router() {
   const { parts, query } = parseRoute();
   window.scrollTo({ top: 0 });
   UI.qsa('.main-nav a').forEach((a) => a.classList.remove('active'));
+  // one back button on every page except the homepage
+  document.getElementById('page-back-bar').hidden = parts.length === 0;
   try {
     if (!parts.length) return viewHome();
     switch (parts[0]) {
@@ -955,11 +956,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // no sign-in page: identity (when needed) comes from the open-session API
 
   // product page back button: return to the previous page, or the shop
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pdp-back]');
-    if (!b) return;
-    e.preventDefault();
-    if (history.length > 1) history.back(); else location.hash = '#/shop';
+  document.getElementById('page-back').addEventListener('click', () => {
+    if (history.length > 1) history.back(); else location.hash = '#/';
   });
 
   // header wiring

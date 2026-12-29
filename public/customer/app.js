@@ -237,8 +237,8 @@ async function viewShop(query) {
   const chips = [];
   if (q.q) chips.push({ k: 'q', label: `Search: “${q.q}”` });
   if (q.category) chips.push({ k: 'category', label: `Category: ${q.category}` });
-  if (q.minPrice) chips.push({ k: 'minPrice', label: `Min $${q.minPrice}` });
-  if (q.maxPrice) chips.push({ k: 'maxPrice', label: `Max $${q.maxPrice}` });
+  if (q.minPrice) chips.push({ k: 'minPrice', label: `Min KSh ${q.minPrice}` });
+  if (q.maxPrice) chips.push({ k: 'maxPrice', label: `Max KSh ${q.maxPrice}` });
   q.size.split(',').filter(Boolean).forEach((s) => chips.push({ k: 'size', val: s, label: `Size ${s}` }));
   q.colour.split(',').filter(Boolean).forEach((c) => chips.push({ k: 'colour', val: c, label: c }));
   if (q.inStock) chips.push({ k: 'inStock', label: 'In stock' });

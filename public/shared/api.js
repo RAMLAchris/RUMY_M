@@ -51,7 +51,7 @@ const UI = {
     }
     return node;
   },
-  money: (n) => `$${Number(n || 0).toFixed(2)}`,
+  money: (n) => `KSh ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
   qs: (s, root = document) => root.querySelector(s),
   qsa: (s, root = document) => [...root.querySelectorAll(s)],
   esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),

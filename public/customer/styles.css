@@ -162,11 +162,18 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .card .meta .cat { font-size: 11.5px; color: var(--stone); letter-spacing: .06em; text-transform: uppercase; margin-top: 2px; }
 .card .meta .price { margin-top: 5px; font-size: 14px; }
 .card .meta .price .was { color: var(--stone); text-decoration: line-through; margin-left: 8px; font-size: 13px; }
+/* Buy button: always visible, on touch screens too */
 .card .quickadd {
-  position: absolute; left: 10px; right: 10px; bottom: 10px; opacity: 0; transform: translateY(6px);
-  transition: all .25s; background: #fff; border: 0; padding: 11px; font-size: 11.5px; letter-spacing: .14em;
+  position: absolute; left: 12px; right: 12px; bottom: 12px; opacity: 1; transform: none;
+  background: var(--ink); color: #fff; border: 0; border-radius: 10px; padding: 12px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .14em; cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0,0,0,.18); transition: background .2s, transform .15s;
 }
-.card:hover .quickadd { opacity: 1; transform: none; }
+.card .quickadd:hover { background: #333; }
+.card .quickadd:active { transform: scale(.98); }
+.card .imgwrap { box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.card { transition: transform .25s ease, box-shadow .25s ease; }
+.card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0,0,0,.12); }
 
 /* ---------- shop layout (results) ---------- */
 .shop-layout { display: grid; grid-template-columns: 1fr; gap: 34px; padding: 34px 5vw 60px; }
@@ -363,7 +370,6 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 }
 @media (max-width: 520px) {
   .grid { gap: 16px 10px; }
-  .card .quickadd { display: none; }
   .form-grid { grid-template-columns: 1fr; }
 }
 

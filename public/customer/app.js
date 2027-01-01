@@ -145,7 +145,6 @@ async function viewHome() {
     { name: 'T-Shirts', q: 't-shirt', img: '/img/gen/cat-tshirts.jpg' },
     { name: 'Jeans', q: 'jeans', img: '/img/gen/cat-jeans.jpg' },
     { name: 'Dresses', q: 'dress', img: '/img/gen/cat-dresses.jpg' },
-    { name: 'Kurtas', q: 'kurta', img: '/img/gen/cat-kurtas.jpg' },
     { name: 'Jackets', q: 'jacket', img: '/img/gen/cat-jackets.jpg' },
     { name: 'Accessories', q: '', cat: 'accessories', img: '/img/gen/cat-accessories.jpg' },
   ];

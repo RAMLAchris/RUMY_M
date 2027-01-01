@@ -170,6 +170,13 @@ const check = (name, cond, extra = '') => {
 
   console.log('— G: GPS location is optional, stored, and admin-only —');
   r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Half Coords', customerPhone: '0722000333', county: 'Nairobi', town: 'CBD', address: 'Tom Mboya St', latitude: -1.28 } });
+  check('latitude without longitude rejected', r.status === 400 && r.json.details && r.json.details.location, JSON.stringify(r.json).slice(0, 140));
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Bad Coords', customerPhone: '0722000333', county: 'Nairobi', town: 'CBD', address: 'Tom Mboya St', latitude: 'north', longitude: 36.8 } });
+  check('non-numeric coordinates rejected', r.status === 400, `got ${r.status}`);
+  r = await req('GET', '/api/cart', { jar: cust });
+  check('bag kept after invalid GPS attempts', r.json.data.cart.count === 1, `count=${r.json.data.cart.count}`);
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
   r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'GPS Shopper', customerPhone: '0722000111', county: 'Kiambu', town: 'Ruiru', address: 'Kamiti Road', latitude: -1.1467, longitude: 36.9601 } });
   check('order with shared GPS accepted', r.status === 201, JSON.stringify(r.json).slice(0, 160));
   const gpsOrderNo = r.json.data.order.order_number;

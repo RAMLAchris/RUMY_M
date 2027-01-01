@@ -524,3 +524,14 @@ body {
 
 /* Menu links are hidden (see above), so the mobile menu button has nothing to open. */
 .menu-toggle { display: none !important; }
+
+/* ---------- optional GPS location (checkout delivery section) ---------- */
+.gps-box { border: 1px dashed #cfc6b8; border-radius: 12px; padding: 14px; background: #faf8f4; }
+.gps-box.full { grid-column: 1 / -1; }
+.gps-share { width: 100%; padding: 14px; font-size: 14px; letter-spacing: .04em; }
+.gps-hint { font-size: 12.5px; color: var(--stone); margin: 8px 0 0; }
+.gps-note { font-size: 13.5px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1px solid #e3ddd2; }
+.gps-note.gps-ok { border-color: #b9e0cb; background: #ecf8f1; }
+.gps-note.gps-bad { border-color: #f1c6c1; background: #fdeeed; }
+.gps-map { width: 100%; height: 200px; border: 0; border-radius: 10px; margin-top: 10px; }
+.gps-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 10px; font-size: 13px; }

@@ -100,9 +100,24 @@ async function loadPage(path, label) {
   check('product detail renders', !!ok && doc.querySelector('.pdp-info h1').textContent.length > 2, JSON.stringify(errors).slice(0, 300));
   check('product detail: size swatches', doc.querySelectorAll('[data-size]').length > 0);
 
+  // put one in-stock item in the guest bag through the page's own API client,
+  // so the checkout page renders instead of redirecting to an empty bag
+  const addedVariant = await dom.window.eval(`(async () => {
+    const list = await API.get('/api/products?limit=60');
+    for (const p of list.rows || list.products || []) {
+      const d = await API.get('/api/products/' + p.slug);
+      const v = d.product.variants.find((x) => x.stock > 0);
+      if (!v) continue;
+      await API.post('/api/cart/items', { variantId: v.id, qty: 1 });
+      return v.id;
+    }
+    return 0;
+  })()`);
+  check('ui: guest bag seeded for checkout render', Number(addedVariant) > 0);
   // guest checkout page: no sign-in, name/phone/county/town/address fields, GPS optional
   dom.window.location.hash = '#/checkout';
   ok = await waitFor(() => doc.querySelector('#view .page h1') && /checkout/i.test(doc.querySelector('#view .page h1').textContent) && doc.querySelector('#view form') || doc.querySelector('#view .empty'));
+  check('checkout: optional GPS button present in delivery section', !!doc.querySelector('#gps-btn') && !!doc.querySelector('.gps-box'), `hash=${dom.window.location.hash} bag=${doc.getElementById('bag-count') && doc.getElementById('bag-count').textContent} view=${(doc.querySelector('#view').textContent || '').slice(0,120)}`);
   check('checkout has no sign-in step', !doc.querySelector('input[type=password]'));
   check('no wishlist/account links in header menu', !doc.querySelector('a[href="#/wishlist"], a[href="#/account"]'));
   check('storefront: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 500));

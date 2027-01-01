@@ -447,37 +447,71 @@ async function viewBag() {
 /* -------------------------------------------------- guest checkout (no account) */
 const COUNTIES = ['Nairobi','Kiambu','Machakos','Kajiado','Mombasa','Kisumu','Nakuru','Uasin Gishu','Kisii','Nyeri','Other'];
 
+/* Optional GPS location. Permission is requested only when the customer taps the button.
+   GPS never replaces the typed address, county, town or phone number. */
 function gpsBlockHtml() {
-  return `<div class="panel" id="gps-block">
-      <h3>Share my location <small style="font-weight:400;color:var(--stone)">(optional)</small></h3>
-      <p style="font-size:13px;color:var(--stone);margin:0 0 10px">Helps the rider find you. Your typed address is still required. Your browser asks permission only when you tap the button.</p>
-      <button class="btn btn-sm" type="button" id="gps-btn">SHARE MY LOCATION</button>
-      <div id="gps-status" style="font-size:13px;margin-top:10px"></div>
+  return `<div class="gps-box full" id="gps-block">
+      <button class="btn btn-dark gps-share" type="button" id="gps-btn">📍 SHARE MY LOCATION</button>
+      <p class="gps-hint">Optional. Helps the rider find you. Your typed address is still required.</p>
+      <div id="gps-status" aria-live="polite"></div>
     </div>`;
 }
 
-function bindGps(gps, setStatus) {
+function mapEmbedUrl(lat, lng) {
+  const pad = 0.004;
+  const bbox = [lng - pad, lat - pad, lng + pad, lat + pad].join(',');
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;
+}
+
+/* Wires the GPS button. `gps` is the shared { latitude, longitude, accuracy } state read at submit.
+   `focusAddress` lets the customer drop back to typing their address. */
+function bindGps(gps, focusAddress) {
   const btn = document.getElementById('gps-btn');
+  const box = document.getElementById('gps-status');
   if (!btn) return;
-  btn.addEventListener('click', () => {
-    if (!navigator.geolocation) { setStatus('Location is not supported on this browser. Please type your address.', true); return; }
-    if (!window.isSecureContext) { setStatus('Location needs a secure (HTTPS) page. Please type your address.', true); return; }
-    btn.disabled = true; setStatus('Getting your location…');
+
+  const show = (html) => { box.innerHTML = html; wire(); };
+  const wire = () => {
+    const q = (id) => document.getElementById(id);
+    if (q('gps-retry')) q('gps-retry').onclick = () => capture();
+    if (q('gps-remove')) q('gps-remove').onclick = () => {
+      gps.latitude = null; gps.longitude = null; gps.accuracy = null;
+      box.innerHTML = ''; btn.disabled = false;
+    };
+    if (q('gps-manual')) q('gps-manual').onclick = () => { focusAddress(); };
+  };
+
+  const fail = (err) => {
+    gps.latitude = null; gps.longitude = null; gps.accuracy = null;
+    btn.disabled = false;
+    const denied = err && err.code === 1;
+    show(`<div class="gps-note gps-bad">${denied
+      ? 'Location permission was blocked. You can allow it in your browser settings and try again, or type your address.'
+      : 'We could not get your location. Try again, or type your address.'}</div>
+      <div class="gps-actions"><button class="link-btn" type="button" id="gps-retry">Try again</button>
+      <button class="link-btn" type="button" id="gps-manual">Enter address manually</button></div>`);
+  };
+
+  const capture = () => {
+    if (!navigator.geolocation) return show('<div class="gps-note gps-bad">Location is not supported on this browser. Please type your address.</div>');
+    if (!window.isSecureContext) return show('<div class="gps-note gps-bad">Location needs a secure (HTTPS) page. Please type your address.</div>');
+    btn.disabled = true;
+    show('<div class="gps-note">Getting your location…</div>');
     navigator.geolocation.getCurrentPosition((pos) => {
       gps.latitude = Number(pos.coords.latitude.toFixed(6));
       gps.longitude = Number(pos.coords.longitude.toFixed(6));
+      gps.accuracy = Math.round(pos.coords.accuracy || 0);
       btn.disabled = false;
-      setStatus(`Location captured (GPS-confirmed). <a href="https://www.google.com/maps?q=${gps.latitude},${gps.longitude}" target="_blank" rel="noopener">Preview on map</a> · <button class="link-btn" type="button" id="gps-retry">Retry</button> · <button class="link-btn" type="button" id="gps-clear">Remove</button>`);
-      document.getElementById('gps-retry').onclick = () => btn.click();
-      document.getElementById('gps-clear').onclick = () => { gps.latitude = null; gps.longitude = null; setStatus(''); };
-    }, (err) => {
-      btn.disabled = false;
-      gps.latitude = null; gps.longitude = null;
-      const why = err && err.code === 1 ? 'Permission was denied.' : 'We could not get your location.';
-      setStatus(`${why} Please type your address instead. <button class="link-btn" type="button" id="gps-retry">Try again</button>`, true);
-      const r = document.getElementById('gps-retry'); if (r) r.onclick = () => btn.click();
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
-  });
+      show(`<div class="gps-note gps-ok"><strong>✓ Location captured (GPS-confirmed)</strong> · accuracy about ${gps.accuracy} m</div>
+        <iframe class="gps-map" title="Your delivery location" loading="lazy" src="${mapEmbedUrl(gps.latitude, gps.longitude)}"></iframe>
+        <div class="gps-actions"><a href="https://www.google.com/maps?q=${gps.latitude},${gps.longitude}" target="_blank" rel="noopener">Open in Google Maps</a>
+        <button class="link-btn" type="button" id="gps-retry">Retry</button>
+        <button class="link-btn" type="button" id="gps-remove">Remove location</button></div>
+        <p class="gps-hint">We will still use the address you typed.</p>`);
+    }, fail, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  };
+
+  btn.addEventListener('click', capture);
 }
 
 async function viewCheckout() {
@@ -492,7 +526,7 @@ async function viewCheckout() {
     const k = String(county || '').trim().toLowerCase();
     return Object.prototype.hasOwnProperty.call(fees, k) ? fees[k] : s.default_delivery_fee;
   };
-  const gps = { latitude: null, longitude: null };
+  const gps = { latitude: null, longitude: null, accuracy: null };
   const total = () => s.cart.subtotal;
 
   $view().innerHTML = `
@@ -512,6 +546,7 @@ async function viewCheckout() {
           <div class="panel">
             <h3>2 · Delivery</h3>
             <div class="form-grid">
+              ${gpsBlockHtml()}
               <label class="field">County *
                 <select name="county" required><option value="">Choose county</option>${COUNTIES.map((c) => `<option>${c}</option>`).join('')}</select>
               </label>
@@ -521,7 +556,6 @@ async function viewCheckout() {
               <label class="field full">Delivery instructions <small style="color:var(--stone)">(optional)</small><textarea name="notes" rows="2"></textarea></label>
             </div>
           </div>
-          ${gpsBlockHtml()}
           <div class="panel">
             <h3>3 · Payment</h3>
             <label class="ship-opt on"><span><input type="radio" name="payment" value="cash_on_delivery" checked /> Cash on delivery</span><strong>Pay when it arrives</strong></label>
@@ -544,18 +578,13 @@ async function viewCheckout() {
 
   const form = document.getElementById('guest-form');
   const paintTotals = () => {
-    const fee = feeFor(form.county.value);
+    const fee = feeFor(form.querySelector('[name="county"]').value);
     document.getElementById('fee-cell').innerHTML = fee === 0 ? '<span class="free">Free</span>' : UI.money(fee);
     document.getElementById('total-cell').textContent = UI.money(total() + fee);
   };
-  form.county.addEventListener('change', paintTotals);
+  form.querySelector('[name="county"]').addEventListener('change', paintTotals);
   paintTotals();
-  bindGps(gps, (msg, isErr) => {
-    const el = document.getElementById('gps-status');
-    el.innerHTML = msg;
-    el.style.color = isErr ? 'var(--danger, #b42318)' : '';
-    if (document.getElementById('gps-retry')) document.getElementById('gps-retry').onclick = () => document.getElementById('gps-btn').click();
-  });
+  bindGps(gps, () => form.address.focus());
 
   document.getElementById('place-order').addEventListener('click', async (ev) => {
     const btn = ev.target;

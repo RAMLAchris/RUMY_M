@@ -168,8 +168,14 @@ const check = (name, cond, extra = '') => {
 
   console.log('— F2: guest bag merges into the account on login —');
   const guest = makeJar(); // fresh browser, not logged in
-  const gProduct = (await req('GET', '/api/products/leather-sneakers')).json.data.product;
-  const gVariant = gProduct.variants.find((v) => v.stock > 2) || gProduct.variants.find((v) => v.stock > 0);
+  // Earlier runs against the shared database can drain this product's stock,
+  // so top up one size through the admin inventory endpoint first.
+  let gProduct = (await req('GET', '/api/products/leather-sneakers')).json.data.product;
+  const gVariantId = gProduct.variants[0].id;
+  r = await req('PATCH', `/api/admin/inventory/${gVariantId}`, { jar: adm, body: { stock: 10 } });
+  check('restock guest-bag test variant', r.status === 200);
+  gProduct = (await req('GET', '/api/products/leather-sneakers')).json.data.product;
+  const gVariant = gProduct.variants.find((v) => v.id === gVariantId);
   r = await req('POST', '/api/cart/items', { jar: guest, body: { variantId: gVariant.id, qty: 1 } });
   check('guest can build a bag', r.status === 201 && r.json.data.cart.count === 1);
   r = await req('GET', '/api/cart', { jar: guest });

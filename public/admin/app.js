@@ -605,6 +605,34 @@ async function viewOrders(query) {
   }));
 }
 
+/* Delivery details: guest fields from the order; GPS map + links only when the customer shared a location. */
+function deliveryHtml(o) {
+  const lines = [];
+  if (o.customer_name) lines.push(esc(o.customer_name));
+  const hasGuest = o.delivery_address || o.delivery_town || o.delivery_county;
+  let html = '';
+  if (hasGuest) {
+    html += `<p style="font-size:13.5px;margin:0 0 8px;line-height:1.7">${esc(o.delivery_address || '')}<br/>${esc(o.delivery_town || '')}${o.delivery_county ? ', ' + esc(o.delivery_county) + ' County' : ''}${o.landmark ? `<br/><span class="cell-sub">Landmark: ${esc(o.landmark)}</span>` : ''}</p>`;
+    if (o.notes) html += `<p class="cell-sub" style="margin:0 0 8px">Instructions: ${esc(o.notes)}</p>`;
+  } else if (o.address) {
+    html += `<p style="font-size:13.5px;margin:0 0 8px;line-height:1.7">${esc(o.address.full_name)}<br/>${esc(o.address.street)}<br/>${esc(o.address.city)} ${esc(o.address.postal_code || '')}<br/>${esc(o.address.country || '')}</p>`;
+  } else {
+    html += '<p class="cell-sub">No delivery address on file.</p>';
+  }
+  const lat = o.delivery_latitude, lng = o.delivery_longitude;
+  if (lat != null && lng != null && o.location_source === 'gps') {
+    const la = Number(lat), lo = Number(lng);
+    const pad = 0.004;
+    const bbox = [lo - pad, la - pad, lo + pad, la + pad].join(',');
+    html += `<div class="kv"><span class="k">Location</span><span class="chip active">GPS-confirmed</span></div>
+      <iframe title="Delivery map" loading="lazy" style="width:100%;height:220px;border:0;border-radius:10px;margin:8px 0" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&amp;layer=mapnik&amp;marker=${la},${lo}"></iframe>
+      <p style="margin:0;font-size:13px"><a href="https://www.google.com/maps?q=${la},${lo}" target="_blank" rel="noopener">Open in Google Maps</a> · <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${la},${lo}" target="_blank" rel="noopener">Get directions</a></p>`;
+  } else {
+    html += '<div class="kv"><span class="k">Location</span><span class="chip draft">Manual address (no GPS)</span></div>';
+  }
+  return html;
+}
+
 async function viewOrderDetail(id) {
   setActive('orders');
   $content().innerHTML = '<div class="skeleton" style="height:420px"></div>';
@@ -642,8 +670,8 @@ async function viewOrderDetail(id) {
           <div class="kv"><span class="k">Payment</span><span>${o.payment_status ? statusChip(o.payment_status) : '—'} ${o.payment ? `<span class="cell-sub">${esc(o.payment.provider)} · ${esc(o.payment.provider_ref || '')}</span>` : ''}</span></div>
           <div class="kv"><span class="k">Method</span><span>${esc(o.shipping_method)} delivery</span></div>
         </div>
-        <div class="panel"><div class="panel-head"><h3>Shipping address</h3></div>
-          ${o.address ? `<p style="font-size:13.5px;margin:0;line-height:1.7">${esc(o.address.full_name)}<br/>${esc(o.address.street)}<br/>${esc(o.address.city)} ${esc(o.address.postal_code)}<br/>${esc(o.address.country)}<br/>${esc(o.address.phone || '')}</p>` : '<span class="cell-sub">No address on file</span>'}
+        <div class="panel"><div class="panel-head"><h3>Delivery</h3></div>
+          ${deliveryHtml(o)}
         </div>
       </div>
       <div class="panel"><div class="panel-head"><h3>Items <span class="cell-sub">— price snapshot at purchase</span></h3></div>

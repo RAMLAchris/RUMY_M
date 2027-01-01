@@ -28,10 +28,10 @@ const config = {
     // letting a black-holed TCP connect hold every API request open.
     connectTimeoutMs: Number(process.env.PG_CONNECT_TIMEOUT_MS || 10000),
   },
+  // Delivery fee (KSh) by county. A customer who doesn't give a county pays the default.
   shipping: {
-    freeOver: 150, // free standard shipping on orders over $150
-    standard: 9.95,
-    express: 24.95,
+    countyFees: { nairobi: 200, kiambu: 350, machakos: 350, kajiado: 350 },
+    defaultFee: 500,
   },
 };
 

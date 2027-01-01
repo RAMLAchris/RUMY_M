@@ -10,11 +10,10 @@
  *   C admin adjusts stock → availability changes
  *   D customer checks out → order + payment + inventory movement
  *   E admin changes status → customer sees new status
- *   F customer registers  → account + cart merge + wishlist + orders
+ *   F guest checkout → no account; order tracked by number + phone
  */
 const BASE = process.env.BASE || 'http://localhost:3000';
 const TS = Date.now().toString(36);              // unique per run → test is repeatable
-const EMAIL = `e2e-${TS}@test.com`;
 const PNAME = `E2E Test Trench ${TS}`;
 let pass = 0; let fail = 0;
 
@@ -58,60 +57,41 @@ const check = (name, cond, extra = '') => {
   const variant = detail.variants.find((v) => v.stock > 3);
   const originalStock = variant.stock;
 
-  console.log('— F: customer registration & session —');
-  const cust = makeJar();
-  r = await req('POST', '/api/auth/register', { jar: cust, body: { name: 'E2E Customer', email: EMAIL, password: 'Password1' } });
-  check('register', r.status === 201 && r.json.data.user.role === 'customer', JSON.stringify(r.json).slice(0, 140));
-  r = await req('POST', '/api/auth/login', { jar: cust, body: { email: EMAIL, password: 'Password1' } });
-  check('login + cookie session', r.status === 200 && cust.cookies.mybrand_token);
-  r = await req('GET', '/api/auth/me', { jar: cust });
-  check('me endpoint', r.status === 200 && r.json.data.user.email === EMAIL);
-  r = await req('GET', '/api/admin/dashboard', { jar: cust });
-  check('open mode: customer reaches admin API', r.status === 200, `got ${r.status}`);
-  r = await req('GET', '/api/admin/dashboard');
-  check('open mode: anonymous reaches admin API', r.status === 200, `got ${r.status}`);
-
-  console.log('— bag & wishlist —');
+  console.log('— F: guest shopper (no account, no sign-in) —');
+  const cust = makeJar(); // guest browser: bag + checkout identified by a cookie only
   r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 2 } });
-  check('add to bag', r.status === 201 && r.json.data.cart.count === 2, JSON.stringify(r.json).slice(0, 140));
+  check('guest adds to bag (no account)', r.status === 201 && r.json.data.cart.count === 2, JSON.stringify(r.json).slice(0, 140));
   r = await req('PATCH', `/api/cart/items/${variant.id}`, { jar: cust, body: { qty: 1 } });
-  check('update qty', r.status === 200 && r.json.data.cart.items[0].qty === 1);
+  check('guest updates qty', r.status === 200 && r.json.data.cart.items[0].qty === 1);
   r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 99 } });
   check('qty clamp / stock guard', r.status >= 400, `got ${r.status}`);
-  r = await req('POST', '/api/wishlist/items', { jar: cust, body: { productId: detail.id } });
-  check('wishlist add', r.status === 201 && r.json.data.items.length === 1);
-  r = await req('DELETE', `/api/wishlist/items/${detail.id}`, { jar: cust });
-  check('wishlist remove', r.status === 200 && r.json.data.items.length === 0);
 
   console.log('— D: checkout (success payment) —');
-  r = await req('POST', '/api/addresses', { jar: cust, body: { full_name: 'E2E Customer', street: '10 Test Lane', city: 'Nairobi', country: 'Kenya', is_default: true } });
-  check('address create', r.status === 201, JSON.stringify(r.json).slice(0, 120));
-  const addressId = r.json.data.address.id;
   r = await req('GET', '/api/checkout/summary', { jar: cust });
   check('checkout summary (server-computed totals)', r.status === 200 && r.json.data.cart.subtotal > 0 && typeof r.json.data.total === 'number');
-  r = await req('POST', '/api/checkout', { jar: cust, body: { addressId, shippingMethod: 'standard', payment: { simulate: 'success' } } });
-  check('order placed + paid', r.status === 201 && r.json.data.payment_status === 'paid', JSON.stringify(r.json).slice(0, 200));
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'E2E Customer', customerPhone: '0712345678', county: 'Nairobi', town: 'Westlands', address: '10 Test Lane' } });
+  check('order placed (cash on delivery, pending)', r.status === 201 && r.json.data.payment_status === 'pending', JSON.stringify(r.json).slice(0, 200));
   const orderNo = r.json.data.order.order_number;
   r = await req('GET', '/api/cart', { jar: cust });
   check('bag cleared after order (duplicate-submit guard)', r.json.data.cart.count === 0);
   r = await req('GET', '/api/products/oversized-wool-coat');
   check('stock decremented in DB', r.json.data.product.variants.find((v) => v.id === variant.id).stock === originalStock - 1,
     `expected ${originalStock - 1}`);
-  r = await req('POST', '/api/checkout', { jar: cust, body: { addressId, shippingMethod: 'standard' } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'E2E Customer', customerPhone: '0712345678', county: 'Nairobi', town: 'Westlands', address: '10 Test Lane' } });
   check('second checkout from empty bag rejected', r.status >= 400, `got ${r.status}`);
-  r = await req('GET', '/api/orders/my', { jar: cust });
-  check('order visible to customer', r.status === 200 && r.json.data.rows.some((o) => o.order_number === orderNo));
-  const myOrderId = r.json.data.rows.find((o) => o.order_number === orderNo).id;
+  r = await req('GET', `/api/orders/track?orderNumber=${orderNo}&phone=0712345678`);
+  check('guest tracks order by number + phone', r.status === 200 && r.json.data.order.order_number === orderNo, JSON.stringify(r.json).slice(0, 120));
+  r = await req('GET', `/api/orders/track?orderNumber=${orderNo}&phone=0700000000`);
+  check('wrong phone cannot track the order', r.status === 404, `got ${r.status}`);
 
-  console.log('— D2: checkout (failed payment → compensating restock) —');
+  console.log('— D2: guest checkout validation —');
   r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
-  const stockBeforeFail = (await req('GET', '/api/products/oversized-wool-coat')).json.data.product.variants.find((v) => v.id === variant.id).stock;
-  r = await req('POST', '/api/checkout', { jar: cust, body: { addressId, shippingMethod: 'standard', payment: { simulate: 'failure' } } });
-  check('failed payment → ok:false + cancelled', r.status === 201 && r.json.data.ok === false && r.json.data.order.status === 'cancelled', JSON.stringify(r.json).slice(0, 180));
-  const stockAfterFail = (await req('GET', '/api/products/oversized-wool-coat')).json.data.product.variants.find((v) => v.id === variant.id).stock;
-  check('failed payment restocks inventory', stockAfterFail === stockBeforeFail, `${stockBeforeFail} → ${stockAfterFail}`);
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'A', customerPhone: '12' } });
+  check('checkout rejects missing name/phone (400)', r.status === 400 && r.json.error && r.json.details && r.json.details.customerName && r.json.details.customerPhone, JSON.stringify(r.json).slice(0, 160));
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'E2E Customer', customerPhone: '0712345678', latitude: 120, longitude: 36 } });
+  check('checkout rejects out-of-range coordinates (400)', r.status === 400 && r.json.details && r.json.details.location, JSON.stringify(r.json).slice(0, 160));
   r = await req('GET', '/api/cart', { jar: cust });
-  check('failed payment restores bag', r.json.data.cart.count === 1, `count=${r.json.data.cart.count}`);
+  check('bag kept after rejected checkout', r.json.data.cart.count === 1, `count=${r.json.data.cart.count}`);
   r = await req('DELETE', `/api/cart/items/${variant.id}`, { jar: cust });
 
   console.log('— A/B/C: admin manages catalogue —');
@@ -150,7 +130,7 @@ const check = (name, cond, extra = '') => {
   check('overselling blocked (stock=2, qty=5)', r.status === 409, `got ${r.status}`);
   r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: nowVariant.id, qty: 2 } });
   check('allowed up to stock', r.status === 201);
-  r = await req('POST', '/api/checkout', { jar: cust, body: { addressId, shippingMethod: 'express', payment: { simulate: 'success' } } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'E2E Customer', customerPhone: '0712345678', county: 'Nairobi', town: 'Westlands', address: '10 Test Lane' } });
   check('checkout takes last stock atomically', r.status === 201 && r.json.data.order.total > 0, JSON.stringify(r.json).slice(0, 140));
   r = await req('GET', `/api/products/${newSlug}`);
   check('stock now 0', r.json.data.product.variants.find((v) => v.size === 'M').stock === 0);
@@ -160,59 +140,11 @@ const check = (name, cond, extra = '') => {
   check('add L variant to bag', r.status === 201, `got ${r.status}`);
   r = await req('PATCH', `/api/admin/inventory/${lVariant.id}`, { jar: adm, body: { stock: 0 } });
   check('admin zeroes L stock', r.status === 200 && r.json.data.variant.stock === 0);
-  r = await req('POST', '/api/checkout', { jar: cust, body: { addressId, shippingMethod: 'standard' } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'E2E Customer', customerPhone: '0712345678', county: 'Nairobi', town: 'Westlands', address: '10 Test Lane' } });
   check('checkout blocked when stock vanished (409)', r.status === 409, `got ${r.status}: ${JSON.stringify(r.json).slice(0, 120)}`);
   r = await req('GET', '/api/cart', { jar: cust });
   check('bag kept after stock-blocked checkout', r.json.data.cart.count === 1);
   r = await req('DELETE', `/api/cart/items/${lVariant.id}`, { jar: cust });
-
-  console.log('— F2: guest bag merges into the account on login —');
-  const guest = makeJar(); // fresh browser, not logged in
-  // Earlier runs against the shared database can drain this product's stock,
-  // so top up one size through the admin inventory endpoint first.
-  let gProduct = (await req('GET', '/api/products/leather-sneakers')).json.data.product;
-  const gVariantId = gProduct.variants[0].id;
-  r = await req('PATCH', `/api/admin/inventory/${gVariantId}`, { jar: adm, body: { stock: 10 } });
-  check('restock guest-bag test variant', r.status === 200);
-  gProduct = (await req('GET', '/api/products/leather-sneakers')).json.data.product;
-  const gVariant = gProduct.variants.find((v) => v.id === gVariantId);
-  r = await req('POST', '/api/cart/items', { jar: guest, body: { variantId: gVariant.id, qty: 1 } });
-  check('guest can build a bag', r.status === 201 && r.json.data.cart.count === 1);
-  r = await req('GET', '/api/cart', { jar: guest });
-  check('guest bag persists across requests (cookie)', r.json.data.cart.count === 1);
-  r = await req('POST', '/api/auth/login', { jar: guest, body: { email: EMAIL, password: 'Password1' } });
-  check('guest logs into existing account', r.status === 200);
-  r = await req('GET', '/api/cart', { jar: guest });
-  check('guest bag merged into account cart', r.json.data.cart.count === 1, `count=${r.json.data.cart.count}`);
-  r = await req('DELETE', `/api/cart/items/${gVariant.id}`, { jar: guest });
-  check('cleanup merged item', r.status === 200 && r.json.data.cart.count === 0);
-
-  console.log('— F3: open session — full purchase with NO sign-in —');
-  const open = makeJar(); // a brand-new visitor who never saw a login page
-  r = await req('POST', '/api/auth/open-session', { jar: open });
-  check('open session provisioned without credentials',
-    r.status === 201 && r.json.data.user.role === 'customer' && /@mybrand\.local$/.test(r.json.data.user.email),
-    JSON.stringify(r.json).slice(0, 160));
-  r = await req('GET', '/api/auth/me', { jar: open });
-  check('session recognized on later requests', r.status === 200);
-  r = await req('POST', '/api/addresses', { jar: open, body: { full_name: 'Open Shopper', street: '55 Open Street', city: 'Nairobi', country: 'Kenya' } });
-  check('address book works on an open session', r.status === 201);
-  const openAddressId = r.json.data.address.id;
-  r = await req('POST', '/api/wishlist/items', { jar: open, body: { productId: gProduct.id } });
-  check('wishlist works on an open session', r.status === 201);
-  await req('DELETE', `/api/wishlist/items/${gProduct.id}`, { jar: open });
-  const openVariant = gProduct.variants.find((v) => v.stock > 3) || gProduct.variants.find((v) => v.stock > 0) || gProduct.variants[0];
-  r = await req('POST', '/api/cart/items', { jar: open, body: { variantId: openVariant.id, qty: 1 } });
-  check('bag works on an open session', r.status === 201);
-  r = await req('POST', '/api/checkout', { jar: open, body: { addressId: openAddressId, shippingMethod: 'standard', payment: { simulate: 'success' } } });
-  check('checkout completes with NO sign-in',
-    r.status === 201 && r.json.data.payment_status === 'paid' && r.json.data.ok === true,
-    JSON.stringify(r.json).slice(0, 160));
-  const openOrderNo = r.json.data.order.order_number;
-  r = await req('GET', '/api/orders/my', { jar: open });
-  check('order visible to the open session', r.status === 200 && r.json.data.rows.some((o) => o.order_number === openOrderNo));
-  r = await req('POST', '/api/auth/login', { jar: makeJar(), body: { email: 'admin@mybrand.com', password: 'Admin123!' } });
-  check('admin login still requires credentials', r.status === 200);
 
   console.log('— E: admin order workflow —');
   r = await req('GET', '/api/admin/orders?q=' + orderNo, { jar: adm });
@@ -222,8 +154,8 @@ const check = (name, cond, extra = '') => {
   check('admin order detail has snapshot items', r.json.data.order.items.length >= 1 && typeof r.json.data.order.items[0].unit_price === 'number');
   r = await req('PATCH', `/api/admin/orders/${adminOrder.id}/status`, { jar: adm, body: { status: 'processing' } });
   check('admin: pending → processing', r.status === 200 && r.json.data.order.status === 'processing');
-  r = await req('GET', `/api/orders/my/${myOrderId}`, { jar: cust });
-  check('Scenario E: customer sees processing', r.json.data.order.status === 'processing');
+  r = await req('GET', `/api/orders/track?orderNumber=${orderNo}&phone=0712345678`);
+  check('Scenario E: guest sees processing', r.json.data.order.status === 'processing');
   r = await req('PATCH', `/api/admin/orders/${adminOrder.id}/status`, { jar: adm, body: { status: 'delivered' } });
   check('illegal transition rejected (delivered from processing)', r.status === 409, `got ${r.status}`);
   r = await req('PATCH', `/api/admin/orders/${adminOrder.id}/status`, { jar: adm, body: { status: 'shipped' } });
@@ -236,21 +168,35 @@ const check = (name, cond, extra = '') => {
   const stockAfterRefund = (await req('GET', '/api/products/oversized-wool-coat')).json.data.product.variants.find((v) => v.id === variant.id).stock;
   check('refund restocks inventory', stockAfterRefund === originalStock, `${originalStock} expected, got ${stockAfterRefund}`);
 
+  console.log('— G: GPS location is optional, stored, and admin-only —');
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Half Coords', customerPhone: '0722000333', county: 'Nairobi', town: 'CBD', address: 'Tom Mboya St', latitude: -1.28 } });
+  check('latitude without longitude rejected', r.status === 400 && r.json.details && r.json.details.location, JSON.stringify(r.json).slice(0, 140));
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Bad Coords', customerPhone: '0722000333', county: 'Nairobi', town: 'CBD', address: 'Tom Mboya St', latitude: 'north', longitude: 36.8 } });
+  check('non-numeric coordinates rejected', r.status === 400, `got ${r.status}`);
+  r = await req('GET', '/api/cart', { jar: cust });
+  check('bag kept after invalid GPS attempts', r.json.data.cart.count === 1, `count=${r.json.data.cart.count}`);
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'GPS Shopper', customerPhone: '0722000111', county: 'Kiambu', town: 'Ruiru', address: 'Kamiti Road', latitude: -1.1467, longitude: 36.9601 } });
+  check('order with shared GPS accepted', r.status === 201, JSON.stringify(r.json).slice(0, 160));
+  const gpsOrderNo = r.json.data.order.order_number;
+  const gpsOrderRows = (await req('GET', `/api/admin/orders?q=${gpsOrderNo}`, { jar: adm })).json.data.rows;
+  const gpsOrder = gpsOrderRows.find((o) => o.order_number === gpsOrderNo);
+  r = await req('GET', `/api/admin/orders/${gpsOrder.id}`, { jar: adm });
+  const go = r.json.data.order;
+  check('admin sees GPS coords + GPS source', Math.abs(Number(go.delivery_latitude) + 1.1467) < 1e-6 && go.location_source === 'gps', JSON.stringify(go).slice(0, 200));
+  check('admin sees county/town/address', go.delivery_county === 'Kiambu' && go.delivery_town === 'Ruiru' && go.delivery_address === 'Kamiti Road');
+  r = await req('GET', `/api/orders/track?orderNumber=${gpsOrderNo}&phone=0722000111`);
+  check('public tracking never exposes coordinates', r.status === 200 && !('delivery_latitude' in r.json.data.order) && !('latitude' in r.json.data.order));
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Manual Shopper', customerPhone: '0722000222', county: 'Nairobi', town: 'CBD', address: 'Moi Avenue' } });
+  check('manual address order (no GPS) accepted', r.status === 201, `got ${r.status}`);
+  const manualNo = r.json.data.order.order_number;
+  const manualRow = (await req('GET', `/api/admin/orders?q=${manualNo}`, { jar: adm })).json.data.rows.find((o) => o.order_number === manualNo);
+  r = await req('GET', `/api/admin/orders/${manualRow.id}`, { jar: adm });
+  check('manual order is labelled non-GPS', r.json.data.order.location_source === null && r.json.data.order.delivery_latitude === null, JSON.stringify(r.json.data.order).slice(0, 160));
+
   console.log('— isolation & misc —');
-  // an order belonging to a DIFFERENT customer (seeded demo customer) must be invisible
-  // page through the admin list: earlier test runs accumulate orders, so the
-  // seeded customer's order may not be on the first page
-  let foreign = null;
-  for (let page = 1; page <= 20 && !foreign; page++) {
-    const rows = (await req('GET', `/api/admin/orders?limit=100&page=${page}`, { jar: adm })).json.data.rows;
-    if (!rows.length) break;
-    foreign = rows.find((o) => o.customer_email === 'customer@mybrand.com') || null;
-  }
-  if (!foreign) throw new Error('seeded customer order not found in admin order list');
-  r = await req('GET', `/api/orders/my/${foreign.id}`, { jar: cust });
-  check("other customers' orders are 404", r.status === 404, `got ${r.status}`);
-  r = await req('POST', '/api/auth/login', { jar: makeJar(), body: { email: EMAIL, password: 'wrong' } });
-  check('wrong password → 401', r.status === 401);
   r = await req('PATCH', `/api/admin/products/${adminProductId}/status`, { jar: cust, body: { is_active: false } });
   check('open mode: non-admin can reach admin write', r.status === 200, `got ${r.status}`);
   r = await req('GET', '/api/admin/reports', { jar: adm });

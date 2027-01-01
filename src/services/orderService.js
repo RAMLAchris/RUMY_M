@@ -27,32 +27,23 @@ const TRANSITIONS = {
 
 const RESTOCK_ON = ['cancelled', 'refunded'];
 
-// ------------------------------------------------------------ customer side
-async function listMine(userId, query = {}) {
-  return getRepo().listOrdersByUser(userId, { page: query.page, limit: query.limit });
-}
-
-/** 404 (not 403) for other customers' orders — existence is not leaked. */
-async function detailMine(userId, orderId) {
-  const order = await getRepo().getOrderDetail(orderId);
-  if (!order || Number(order.user_id) !== Number(userId)) throw httpError(404, 'Order not found.');
-  return order;
-}
-
 /**
- * Guest order tracking: order number + the email used at checkout.
+ * Guest order tracking: order number + the phone number used at checkout.
  * Returns status only (no address, no payment or account details).
  * Unknown order and wrong email give the same 404, so the lookup can't be used to test emails.
  */
-async function trackGuestOrder(orderNumber, email) {
+async function trackGuestOrder(orderNumber, phone) {
   const repo = getRepo();
   const on = String(orderNumber || '').trim();
-  const mail = String(email || '').trim().toLowerCase();
+  const digits = String(phone || '').replace(/[\s()-]/g, '');
   const notFound = () => httpError(404, 'No order matches those details.');
   const row = on ? await repo.findOrderByNumber(on) : null;
   if (!row) throw notFound();
-  const user = await repo.findUserById(row.user_id);
-  if (!user || String(user.email).toLowerCase() !== mail) throw notFound();
+  // Phone on the order (guest details) or, for a signed-in order, the account phone.
+  const orderPhone = String(row.customer_phone || '').replace(/[\s()-]/g, '');
+  const user = row.user_id ? await repo.findUserById(row.user_id) : null;
+  const accountPhone = user ? String(user.phone || '').replace(/[\s()-]/g, '') : '';
+  if (!digits || (digits !== orderPhone && digits !== accountPhone)) throw notFound();
   const order = await repo.getOrderDetail(row.id);
   return {
     order_number: order.order_number,
@@ -86,13 +77,19 @@ async function updateStatus(orderId, status, actorId) {
   }
 
   const shouldRestock = RESTOCK_ON.includes(status);
+  // Cash on delivery: the money is collected on delivery, so a delivered COD order becomes paid.
+  const collectsOnDelivery = status === 'delivered' && order.payment_status === 'pending';
   const paymentStatus = status === 'cancelled' || status === 'refunded'
     ? (order.payment_status === 'paid' ? 'refunded' : order.payment_status)
-    : order.payment_status;
+    : (collectsOnDelivery ? 'paid' : order.payment_status);
 
   const updated = await repo.tx(async (t) => {
     if (shouldRestock) await t.restockOrder(order.id, actorId, status === 'cancelled' ? 'cancel' : 'return');
     const o = await t.updateOrderStatus(order.id, status, paymentStatus);
+    if (collectsOnDelivery) {
+      const cod = await t.findPaymentByOrder(order.id);
+      if (cod && cod.status === 'pending') await t.updatePayment(cod.id, { status: 'paid' });
+    }
     if (status === 'refunded' || (status === 'cancelled' && order.payment_status === 'paid')) {
       const p = await t.findPaymentByOrder(order.id);
       if (p && p.status === 'paid') {
@@ -107,4 +104,4 @@ async function updateStatus(orderId, status, actorId) {
   return repo.getOrderDetail(updated.id);
 }
 
-module.exports = { listMine, detailMine, trackGuestOrder, listAdmin, detailAdmin, updateStatus, TRANSITIONS };
+module.exports = { trackGuestOrder, listAdmin, detailAdmin, updateStatus, TRANSITIONS };

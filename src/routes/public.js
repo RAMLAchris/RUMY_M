@@ -53,14 +53,12 @@ router.post('/wishlist/items', requireAuth, validate({ productId: ['required', '
 router.delete('/wishlist/items/:productId', requireAuth, shop.removeWishlistItem);
 
 // ----------------------------------------------------------- checkout
-router.get('/checkout/summary', requireAuth, checkout.summary);
-router.post('/checkout', requireAuth, validate({
-  addressId: ['required', 'integer', 'positive'],
-  shippingMethod: [{ oneOf: ['standard', 'express'] }],
-}), checkout.placeOrder);
+// Guest checkout: no login. Name + phone required; everything else optional (see checkoutService).
+router.get('/checkout/summary', checkout.summary);
+router.post('/checkout', checkout.placeOrder);
 
 // ------------------------------------------------------- order tracking
-router.get('/orders/track', checkout.trackOrder); // guest lookup: ?orderNumber=&email=
+router.get('/orders/track', checkout.trackOrder); // guest lookup: ?orderNumber=&phone=
 router.get('/orders/my', requireAuth, checkout.listMyOrders);
 router.get('/orders/my/:id', requireAuth, checkout.myOrderDetail);
 

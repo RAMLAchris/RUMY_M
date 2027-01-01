@@ -592,11 +592,13 @@ class PgRepo {
   }
 
   /** Creates order + items + stock decrements + movement rows, atomically. */
-  async createOrder({ userId, addressId, subtotal, shipping, total, items, shippingMethod, notes }) {
+  async createOrder({ userId = null, guest = {}, subtotal, shipping, total, items, shippingMethod, notes }) {
     const res = await this._run(
-      `INSERT INTO orders (order_number, user_id, address_id, subtotal, shipping, total, status, payment_status, shipping_method, notes)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, ?)`,
-      [orderNumber(), Number(userId), addressId || null, money(subtotal), money(shipping), money(total), shippingMethod || 'standard', notes || null]
+      `INSERT INTO orders (order_number, user_id, customer_name, customer_phone, landmark, delivery_latitude, delivery_longitude, location_source, subtotal, shipping, total, status, payment_status, shipping_method, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, ?)`,
+      [orderNumber(), userId ? Number(userId) : null, guest.name || null, guest.phone || null, guest.landmark || null,
+       guest.latitude ?? null, guest.longitude ?? null, guest.locationSource || null,
+       money(subtotal), money(shipping), money(total), shippingMethod || 'standard', notes || null]
     );
     const orderId = res.insertId;
     for (const it of items) {
@@ -607,17 +609,17 @@ class PgRepo {
         [orderId, it.product_id, it.variant_id, it.product_name, it.sku, it.size, it.colour, money(it.unit_price), it.qty, money(it.unit_price * it.qty)]
       );
       await this._run('INSERT INTO inventory_movements (variant_id, order_id, change_qty, reason, actor_id) VALUES (?, ?, ?, ?, ?)',
-        [it.variant_id, orderId, -it.qty, 'sale', Number(userId)]);
+        [it.variant_id, orderId, -it.qty, 'sale', userId ? Number(userId) : null]);
     }
     return this.findOrderById(orderId);
   }
 
   _orderSelect() {
     return `SELECT o.*,
-      u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
+      COALESCE(o.customer_name, u.name) AS customer_name, u.email AS customer_email, COALESCE(o.customer_phone, u.phone) AS customer_phone,
       a.label AS a_label, a.full_name AS a_full_name, a.street AS a_street, a.city AS a_city,
       a.state AS a_state, a.postal_code AS a_postal_code, a.country AS a_country, a.phone AS a_phone
-      FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN addresses a ON a.id = o.address_id`;
+      FROM orders o LEFT JOIN users u ON u.id = o.user_id LEFT JOIN addresses a ON a.id = o.address_id`;
   }
   _orderView(r) {
     if (!r) return null;
@@ -661,9 +663,9 @@ class PgRepo {
   async listOrdersAdmin({ status = '', q = '', page = 1, limit = 20 } = {}) {
     const where = ['1=1']; const params = [];
     if (status) { where.push('o.status = ?'); params.push(status); }
-    if (q) { where.push('(o.order_number ILIKE ? OR u.name ILIKE ? OR u.email ILIKE ?)'); params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+    if (q) { where.push('(o.order_number ILIKE ? OR o.customer_name ILIKE ? OR o.customer_phone ILIKE ? OR u.name ILIKE ? OR u.email ILIKE ?)'); params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
     const w = where.join(' AND ');
-    const total = Number((await this._get(`SELECT COUNT(*) AS c FROM orders o JOIN users u ON u.id = o.user_id WHERE ${w}`, params)).c);
+    const total = Number((await this._get(`SELECT COUNT(*) AS c FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE ${w}`, params)).c);
     const { offset, limit: lim } = pagination({ page, limit }, { defaultLimit: 20, maxLimit: 60 });
     let rows = (await this._run(`${this._orderSelect()} WHERE ${w} ORDER BY o.id DESC LIMIT ${lim} OFFSET ${offset}`, params)).map((r) => this._orderView(r));
     rows = await this._attachPayments(rows);

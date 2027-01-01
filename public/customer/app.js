@@ -701,7 +701,7 @@ function trackPanelHtml() {
       <p class="track-sub">Enter the order number from your confirmation email and the email address used at checkout.</p>
       <form id="track-form" class="track-form">
         <input name="orderNumber" placeholder="Order number" autocomplete="off" required />
-        <input name="email" type="email" placeholder="Email used at checkout" autocomplete="email" required />
+        <input name="phone" type="tel" placeholder="Phone number used at checkout" autocomplete="tel" required />
         <button class="btn btn-dark" type="submit">TRACK</button>
       </form>
       <div id="track-result"></div>
@@ -717,7 +717,7 @@ function bindTrackForm() {
     const out = document.getElementById('track-result');
     out.innerHTML = '<div class="skeleton" style="height:90px;margin-top:16px"></div>';
     try {
-      const d = await API.get(`/api/orders/track?${new URLSearchParams({ orderNumber: fd.get('orderNumber'), email: fd.get('email') })}`);
+      const d = await API.get(`/api/orders/track?${new URLSearchParams({ orderNumber: fd.get('orderNumber'), phone: fd.get('phone') })}`);
       const o = d.order;
       out.innerHTML = `<div class="track-result">
         <div class="oc-top"><span class="oc-no">${esc(o.order_number)}</span><span>${new Date(o.created_at).toLocaleDateString()}</span><span>${UI.money(o.total)}</span><span>${statusChip(o.status)} ${o.payment_status === 'paid' ? statusChip('paid') : ''}</span></div>

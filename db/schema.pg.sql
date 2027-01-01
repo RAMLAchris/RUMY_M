@@ -186,7 +186,13 @@ CREATE INDEX IF NOT EXISTS idx_wishlist_items_wl ON wishlist_items (wishlist_id)
 CREATE TABLE IF NOT EXISTS orders (
   id              BIGSERIAL     PRIMARY KEY,
   order_number    VARCHAR(20)   NOT NULL,
-  user_id         BIGINT        NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  user_id         BIGINT        NULL REFERENCES users(id) ON DELETE RESTRICT,
+  customer_name   VARCHAR(120)  NULL,
+  customer_phone  VARCHAR(40)   NULL,
+  landmark        VARCHAR(200)  NULL,
+  delivery_latitude  NUMERIC(9,6)  NULL,
+  delivery_longitude NUMERIC(9,6)  NULL,
+  location_source VARCHAR(10)   NULL CHECK (location_source IN ('gps','manual')),
   address_id      BIGINT        NULL REFERENCES addresses(id) ON DELETE SET NULL,
   subtotal        NUMERIC(10,2) NOT NULL,
   shipping        NUMERIC(10,2) NOT NULL DEFAULT 0,
@@ -204,6 +210,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_number ON orders (order_number);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders (user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status);
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders (created_at);
+-- Guest checkout migration (idempotent): older databases had user_id NOT NULL.
+ALTER TABLE orders ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_name VARCHAR(120) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_phone VARCHAR(40) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS landmark VARCHAR(200) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_latitude NUMERIC(9,6) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_longitude NUMERIC(9,6) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS location_source VARCHAR(10) NULL;
 
 CREATE TABLE IF NOT EXISTS order_items (
   id           BIGSERIAL     PRIMARY KEY,

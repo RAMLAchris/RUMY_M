@@ -222,7 +222,7 @@ function buildHero(products) {
   if (!box || !dots || !products.length) return;
   clearInterval(heroState.timer);
   box.innerHTML = products.map((p, i) => `
-    <div class="hero-slide${i === 0 ? ' active' : ''}">
+    <div class="hero-slide is-product${i === 0 ? ' active' : ''}">
       <img class="hero-bg" src="${esc(p.primary_image || '')}" alt="${esc(p.name)}" />
       <div class="hero-copy">
         <div class="hero-kicker">${esc(p.category_name || 'New Collection')}</div>

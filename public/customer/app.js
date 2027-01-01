@@ -8,68 +8,18 @@
 const state = {
   user: null,
   cart: { items: [], count: 0, subtotal: 0, issues: [] },
-  wishlistIds: new Set(),
   paymentProvider: 'demo',
 };
 const $view = () => document.getElementById('view');
 const esc = UI.esc;
 
-/* ------------------------------------------------ session */
+/* ------------------------------------------------ bag (guest-only, no accounts) */
 async function refreshSession() {
-  try { const d = await API.get('/api/auth/me'); state.user = d.user; }
-  catch (_) { state.user = null; }
   try {
     const d = await API.get('/api/cart');
     state.cart = d.cart;
     document.getElementById('bag-count').textContent = d.cart.count;
   } catch (_) { /* ignore */ }
-  if (state.user) {
-    try {
-      const d = await API.get('/api/wishlist');
-      state.wishlistIds = new Set(d.items.map((i) => i.id));
-    } catch (_) { /* ignore */ }
-  } else state.wishlistIds = new Set();
-  renderAuthAffordance();
-}
-
-/** Open-session users are auto-created (email @mybrand.local) — no password. */
-const isOpenUser = (u) => !!u && /@mybrand\.local$/.test(u.email || '');
-
-function renderAuthAffordance() {
-  const el = document.getElementById('promo-auth');
-  if (state.user && !isOpenUser(state.user)) {
-    el.textContent = `Hi, ${state.user.name.split(' ')[0]} — My account`;
-  } else {
-    el.textContent = 'My account';
-  }
-  el.onclick = () => { location.hash = '#/account'; };
-}
-
-/* ------------------------------------------- open session (no sign-in) ---
-   The storefront has no sign-in page. Anything that needs an identity
-   (wishlist, checkout, orders, account) silently requests a ready-made
-   session from POST /api/auth/open-session; the server provisions a guest
-   account, merges the anonymous bag and returns an httpOnly JWT cookie. */
-let openSessionPromise = null;
-function ensureOpenSession() {
-  if (state.user) return Promise.resolve(state.user);
-  if (!openSessionPromise) {
-    openSessionPromise = (async () => {
-      try {
-        const d = await API.post('/api/auth/open-session');
-        state.user = d.user;
-        await refreshSession();
-        UI.toast('Open session ready — no sign-in needed.');
-        return state.user;
-      } catch (e) {
-        UI.toast(e.message, 'err');
-        return null;
-      } finally {
-        openSessionPromise = null;
-      }
-    })();
-  }
-  return openSessionPromise;
 }
 
 /* ------------------------------------------------ utilities */
@@ -78,14 +28,12 @@ function statusChip(s) { return `<span class="status-chip st-${s}">${s}</span>`;
 function productCard(p) {
   const onSale = p.discount_price != null;
   const out = p.total_stock <= 0;
-  const wished = state.wishlistIds.has(p.id);
   const bagIcon = '<svg class="bag-ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
   return `
   <div class="card" data-slug="${esc(p.slug)}">
     <a class="imgwrap" href="#/product/${esc(p.slug)}">
       <img src="${esc(p.primary_image || '')}" alt="${esc(p.name)}" loading="lazy" />
     </a>
-    <button class="wish-btn ${wished ? 'on' : ''}" data-wish="${p.id}" title="Wishlist">${wished ? '♥' : '♡'}</button>
     <a class="meta" href="#/product/${esc(p.slug)}">
       <div class="meta-row">
         <span class="name">${esc(p.name)}</span>
@@ -98,24 +46,6 @@ function productCard(p) {
 }
 
 function bindCardActions(root) {
-  UI.qsa('[data-wish]', root).forEach((btn) => btn.addEventListener('click', async (e) => {
-    e.preventDefault(); e.stopPropagation();
-    if (!(await ensureOpenSession())) return;
-    const id = Number(btn.dataset.wish);
-    try {
-      if (state.wishlistIds.has(id)) {
-        const d = await API.del(`/api/wishlist/items/${id}`);
-        state.wishlistIds = new Set(d.items.map((i) => i.id));
-        UI.toast('Removed from wishlist');
-      } else {
-        const d = await API.post('/api/wishlist/items', { productId: id });
-        state.wishlistIds = new Set(d.items.map((i) => i.id));
-        UI.toast('Saved to wishlist ♥');
-      }
-      btn.classList.toggle('on', state.wishlistIds.has(id));
-      btn.textContent = state.wishlistIds.has(id) ? '♥' : '♡';
-    } catch (e) { UI.toast(e.message, 'err'); }
-  }));
   UI.qsa('[data-quick]', root).forEach((btn) => btn.addEventListener('click', async (e) => {
     e.preventDefault(); e.stopPropagation();
     const id = Number(btn.dataset.quick);
@@ -404,7 +334,6 @@ async function viewProduct(slug) {
 
           <div class="pdp-actions">
             <button class="btn btn-dark" id="add-bag" ${!sel.size || v.stock === 0 ? 'disabled' : ''}>${v && v.stock === 0 ? 'OUT OF STOCK' : 'ADD TO BAG'}</button>
-            <button class="btn" id="add-wish">${state.wishlistIds.has(p.id) ? '♥ SAVED' : '♡ WISHLIST'}</button>
           </div>
 
           <div class="trust-row"><span><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg> Free shipping over $150</span><span><svg class="ic" aria-hidden="true"><use href="#i-returns"/></svg> 30-day returns</span><span><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Secure checkout</span></div>
@@ -439,19 +368,6 @@ async function viewProduct(slug) {
         state.cart = c.cart;
         document.getElementById('bag-count').textContent = c.cart.count;
         UI.toast(`Added to bag — ${p.name}`);
-      } catch (e) { UI.toast(e.message, 'err'); }
-    });
-    document.getElementById('add-wish').addEventListener('click', async () => {
-      if (!(await ensureOpenSession())) return;
-      try {
-        if (state.wishlistIds.has(p.id)) {
-          const d2 = await API.del(`/api/wishlist/items/${p.id}`);
-          state.wishlistIds = new Set(d2.items.map((i) => i.id));
-        } else {
-          const d2 = await API.post('/api/wishlist/items', { productId: p.id });
-          state.wishlistIds = new Set(d2.items.map((i) => i.id));
-        }
-        render();
       } catch (e) { UI.toast(e.message, 'err'); }
     });
     bindCardActions($view());
@@ -493,7 +409,6 @@ async function viewBag() {
                     <button data-dec>−</button><input value="${i.qty}" readonly/><button data-inc>+</button>
                   </span>
                   <button class="link-btn" data-remove>Remove</button>
-                  <button class="link-btn" data-move>Move to wishlist</button>
                 </div>
               </div>
               <div class="li-price">${UI.money(i.line_total)}<br/><small style="color:var(--stone)">${UI.money(i.unit_price)} each</small></div>
@@ -525,167 +440,180 @@ async function viewBag() {
     row.querySelector('[data-inc]').addEventListener('click', () => mutate(() => API.patch(`/api/cart/items/${vid}`, { qty: item.qty + 1 })));
     row.querySelector('[data-dec]').addEventListener('click', () => mutate(() => API.patch(`/api/cart/items/${vid}`, { qty: item.qty - 1 })));
     row.querySelector('[data-remove]').addEventListener('click', () => mutate(() => API.del(`/api/cart/items/${vid}`)));
-    row.querySelector('[data-move]').addEventListener('click', async () => {
-      if (!(await ensureOpenSession())) return;
-      try {
-        await API.post('/api/wishlist/items', { productId: item.product_id });
-        state.wishlistIds.add(item.product_id);
-        await mutate(() => API.del(`/api/cart/items/${vid}`));
-        UI.toast('Moved to wishlist');
-      } catch (e) { UI.toast(e.message, 'err'); }
-    });
   });
   UI.bindImgFallbacks($view());
 }
 
-/* -------------------------------------------------- wishlist */
-async function viewWishlist() {
-  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
-  $view().innerHTML = `<div class="page"><h1>Wishlist</h1>${skeletonGrid(4)}</div>`;
-  try {
-    const d = await API.get('/api/wishlist');
-    if (!d.items.length) {
-      $view().innerHTML = '<div class="page empty"><h3>Your wishlist is empty</h3><p>Tap ♡ on any product to save it.</p><a class="btn btn-dark" href="#/shop">BROWSE PRODUCTS</a></div>';
-      return;
-    }
-    $view().innerHTML = `<div class="page"><h1>Wishlist</h1><div class="grid">${d.items.map(productCard).join('')}</div></div>`;
-    bindCardActions($view());
-    UI.bindImgFallbacks($view());
-  } catch (e) { $view().innerHTML = `<div class="page empty"><h3>${esc(e.message)}</h3></div>`; }
+/* -------------------------------------------------- guest checkout (no account) */
+const COUNTIES = ['Nairobi','Kiambu','Machakos','Kajiado','Mombasa','Kisumu','Nakuru','Uasin Gishu','Kisii','Nyeri','Other'];
+
+function gpsBlockHtml() {
+  return `<div class="panel" id="gps-block">
+      <h3>Share my location <small style="font-weight:400;color:var(--stone)">(optional)</small></h3>
+      <p style="font-size:13px;color:var(--stone);margin:0 0 10px">Helps the rider find you. Your typed address is still required. Your browser asks permission only when you tap the button.</p>
+      <button class="btn btn-sm" type="button" id="gps-btn">SHARE MY LOCATION</button>
+      <div id="gps-status" style="font-size:13px;margin-top:10px"></div>
+    </div>`;
 }
 
-/* -------------------------------------------------- checkout */
+function bindGps(gps, setStatus) {
+  const btn = document.getElementById('gps-btn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    if (!navigator.geolocation) { setStatus('Location is not supported on this browser. Please type your address.', true); return; }
+    if (!window.isSecureContext) { setStatus('Location needs a secure (HTTPS) page. Please type your address.', true); return; }
+    btn.disabled = true; setStatus('Getting your location…');
+    navigator.geolocation.getCurrentPosition((pos) => {
+      gps.latitude = Number(pos.coords.latitude.toFixed(6));
+      gps.longitude = Number(pos.coords.longitude.toFixed(6));
+      btn.disabled = false;
+      setStatus(`Location captured (GPS-confirmed). <a href="https://www.google.com/maps?q=${gps.latitude},${gps.longitude}" target="_blank" rel="noopener">Preview on map</a> · <button class="link-btn" type="button" id="gps-retry">Retry</button> · <button class="link-btn" type="button" id="gps-clear">Remove</button>`);
+      document.getElementById('gps-retry').onclick = () => btn.click();
+      document.getElementById('gps-clear').onclick = () => { gps.latitude = null; gps.longitude = null; setStatus(''); };
+    }, (err) => {
+      btn.disabled = false;
+      gps.latitude = null; gps.longitude = null;
+      const why = err && err.code === 1 ? 'Permission was denied.' : 'We could not get your location.';
+      setStatus(`${why} Please type your address instead. <button class="link-btn" type="button" id="gps-retry">Try again</button>`, true);
+      const r = document.getElementById('gps-retry'); if (r) r.onclick = () => btn.click();
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
+}
+
 async function viewCheckout() {
-  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
   $view().innerHTML = '<div class="page"><h1>Checkout</h1><div class="skeleton" style="height:360px"></div></div>';
   let s;
   try { s = await API.get('/api/checkout/summary'); }
   catch (e) { $view().innerHTML = `<div class="page empty"><h3>${esc(e.message)}</h3></div>`; return; }
   if (!s.cart.items.length) { location.hash = '#/bag'; return; }
 
-  const chosen = { addressId: s.addresses.find((a) => a.is_default) ? s.addresses.find((a) => a.is_default).id : (s.addresses[0] || {}).id, ship: 'standard', simulate: 'success', showNew: !s.addresses.length };
-  const render = () => {
-    const opt = s.shipping_options.find((o) => o.code === chosen.ship);
-    const total = s.cart.subtotal + opt.cost;
-    $view().innerHTML = `
-      <div class="page">
-        <h1>Checkout</h1>
-        <div class="checkout-layout">
-          <div>
-            <div class="panel">
-              <h3>1 · Delivery address</h3>
-              <div id="addr-list">
-                ${s.addresses.map((a) => `
-                  <label class="addr-card ${a.id === chosen.addressId ? 'on' : ''}">
-                    <input type="radio" name="addr" value="${a.id}" ${a.id === chosen.addressId ? 'checked' : ''}/>
-                    <span><strong>${esc(a.label || 'Address')}</strong> — ${esc(a.full_name)}<br/>
-                    ${esc(a.street)}, ${esc(a.city)} ${esc(a.postal_code)} ${esc(a.country)}<br/>${esc(a.phone || '')}</span>
-                  </label>`).join('') || '<p style="color:var(--stone);font-size:13.5px">No saved addresses yet — add one below.</p>'}
-              </div>
-              <button class="link-btn" id="toggle-new" style="margin-top:8px">${chosen.showNew ? '— Hide form' : '+ Add a new address'}</button>
-              <form id="new-addr" class="form-grid" style="margin-top:14px;${chosen.showNew ? '' : 'display:none'}">
-                <label class="field full">Full name<input name="full_name" required value="${esc(state.user.name)}"/></label>
-                <label class="field full">Street address<input name="street" required placeholder="House number, street"/></label>
-                <label class="field">City<input name="city" required/></label>
-                <label class="field">State / County<input name="state"/></label>
-                <label class="field">Postal code<input name="postal_code"/></label>
-                <label class="field">Country<input name="country" required/></label>
-                <label class="field">Phone<input name="phone"/></label>
-                <label class="field full">Label
-                  <select name="label"><option>Home</option><option>Work</option><option>Other</option></select>
-                </label>
-                <button class="btn btn-sm full" type="submit" style="grid-column:1/-1">SAVE ADDRESS</button>
-              </form>
-            </div>
+  const fees = s.delivery_fees || {};
+  const feeFor = (county) => {
+    const k = String(county || '').trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(fees, k) ? fees[k] : s.default_delivery_fee;
+  };
+  const gps = { latitude: null, longitude: null };
+  const total = () => s.cart.subtotal;
 
-            <div class="panel">
-              <h3>2 · Shipping method</h3>
-              ${s.shipping_options.map((o) => `
-                <label class="ship-opt ${o.code === chosen.ship ? 'on' : ''}">
-                  <span><input type="radio" name="ship" value="${o.code}" ${o.code === chosen.ship ? 'checked' : ''}/> ${esc(o.label)}</span>
-                  <strong>${o.cost === 0 ? 'Free' : UI.money(o.cost)}</strong>
-                </label>`).join('')}
-            </div>
-
-            <div class="panel">
-              <h3>3 · Payment</h3>
-              ${s.payment_provider === 'demo' ? `
-                <div class="pay-box">
-                  <strong>DEMO PAYMENT PROVIDER</strong> — no real money moves. Choose an outcome to simulate:
-                  <label style="margin-top:8px"><input type="radio" name="sim" value="success" ${chosen.simulate === 'success' ? 'checked' : ''}/> Simulate approved payment</label>
-                  <label><input type="radio" name="sim" value="pending" ${chosen.simulate === 'pending' ? 'checked' : ''}/> Simulate pending payment</label>
-                  <label><input type="radio" name="sim" value="failure" ${chosen.simulate === 'failure' ? 'checked' : ''}/> Simulate declined card (order auto-cancels &amp; bag is restored)</label>
-                </div>` : '<div class="pay-box">You will be charged securely when you place the order.</div>'}
+  $view().innerHTML = `
+    <div class="page">
+      <h1>Checkout</h1>
+      <p style="color:var(--stone);font-size:14px;margin:-6px 0 18px">No account needed. Just tell us who and where.</p>
+      <div class="checkout-layout">
+        <form id="guest-form" novalidate>
+          <div class="panel">
+            <h3>1 · Your details</h3>
+            <div class="form-grid">
+              <label class="field full">Full name *<input name="customerName" required autocomplete="name" /></label>
+              <label class="field full">Phone number *<input name="customerPhone" type="tel" required autocomplete="tel" placeholder="0712345678" /></label>
+              <label class="field full">Email <small style="color:var(--stone)">(optional)</small><input name="email" type="email" autocomplete="email" /></label>
             </div>
           </div>
+          <div class="panel">
+            <h3>2 · Delivery</h3>
+            <div class="form-grid">
+              <label class="field">County *
+                <select name="county" required><option value="">Choose county</option>${COUNTIES.map((c) => `<option>${c}</option>`).join('')}</select>
+              </label>
+              <label class="field">Town *<input name="town" required /></label>
+              <label class="field full">Delivery address *<input name="address" required placeholder="Estate, street, house number" /></label>
+              <label class="field full">Landmark <small style="color:var(--stone)">(optional)</small><input name="landmark" /></label>
+              <label class="field full">Delivery instructions <small style="color:var(--stone)">(optional)</small><textarea name="notes" rows="2"></textarea></label>
+            </div>
+          </div>
+          ${gpsBlockHtml()}
+          <div class="panel">
+            <h3>3 · Payment</h3>
+            <label class="ship-opt on"><span><input type="radio" name="payment" value="cash_on_delivery" checked /> Cash on delivery</span><strong>Pay when it arrives</strong></label>
+            <label class="ship-opt" style="opacity:.55"><span><input type="radio" name="payment" value="mpesa" disabled /> M-Pesa</span><strong>Coming soon</strong></label>
+          </div>
+          <div id="form-error" class="form-error" style="display:none"></div>
+        </form>
 
-          <aside class="summary-card">
-            <h3>Order Summary</h3>
-            ${s.cart.items.map((i) => `<div class="sum-row" style="font-size:13px"><span>${esc(i.product_name)} <small style="color:var(--stone)">× ${i.qty}</small></span><span>${UI.money(i.line_total)}</span></div>`).join('')}
-            <div class="sum-row" style="border-top:1px solid #ddd6cc;margin-top:8px;padding-top:12px"><span>Subtotal</span><span>${UI.money(s.cart.subtotal)}</span></div>
-            <div class="sum-row"><span>Shipping</span><span>${opt.cost === 0 ? '<span class="free">Free</span>' : UI.money(opt.cost)}</span></div>
-            <div class="sum-row total"><span>Total</span><span>${UI.money(total)}</span></div>
-            <button class="btn btn-dark btn-block" id="place-order" style="margin-top:12px">PLACE ORDER</button>
-            <p style="font-size:11.5px;color:var(--stone);margin-bottom:0">Prices and stock are re-validated on the server before the order is created.</p>
-          </aside>
-        </div>
-      </div>`;
+        <aside class="summary-card">
+          <h3>Order Summary</h3>
+          ${s.cart.items.map((i) => `<div class="sum-row" style="font-size:13px"><span>${esc(i.product_name)} <small style="color:var(--stone)">× ${i.qty}</small></span><span>${UI.money(i.line_total)}</span></div>`).join('')}
+          <div class="sum-row" style="border-top:1px solid #ddd6cc;margin-top:8px;padding-top:12px"><span>Subtotal</span><span>${UI.money(total())}</span></div>
+          <div class="sum-row"><span>Delivery fee</span><span id="fee-cell"></span></div>
+          <div class="sum-row total"><span>Total</span><span id="total-cell"></span></div>
+          <button class="btn btn-dark btn-block" id="place-order" type="button" style="margin-top:12px">PLACE ORDER</button>
+          <p style="font-size:11.5px;color:var(--stone);margin-bottom:0">Prices and stock are re-checked on the server before your order is created.</p>
+        </aside>
+      </div>
+    </div>`;
 
-    UI.qsa('input[name="addr"]').forEach((i) => i.addEventListener('change', () => { chosen.addressId = Number(i.value); chosen.showNew = false; render(); }));
-    UI.qsa('input[name="ship"]').forEach((i) => i.addEventListener('change', () => { chosen.ship = i.value; render(); }));
-    UI.qsa('input[name="sim"]').forEach((i) => i.addEventListener('change', () => { chosen.simulate = i.value; }));
-    document.getElementById('toggle-new').addEventListener('click', () => { chosen.showNew = !chosen.showNew; render(); });
-
-    document.getElementById('new-addr').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const d = await API.post('/api/addresses', Object.fromEntries(new FormData(e.target).entries()));
-        s.addresses.push(d.address);
-        chosen.addressId = d.address.id;
-        chosen.showNew = false;
-        UI.toast('Address saved');
-        render();
-      } catch (err) { UI.toast(err.details ? Object.values(err.details)[0] : err.message, 'err'); }
-    });
-
-    document.getElementById('place-order').addEventListener('click', async (ev) => {
-      const btn = ev.target;
-      if (!chosen.addressId) return UI.toast('Please add a delivery address first', 'err');
-      btn.disabled = true; btn.textContent = 'PLACING ORDER…';
-      try {
-        const d = await API.post('/api/checkout', {
-          addressId: chosen.addressId, shippingMethod: chosen.ship, payment: { simulate: chosen.simulate },
-        });
-        if (d.ok) viewOrderDone(d);
-        else viewOrderDone(d); // failed → shown with explanation + restock notice
-      } catch (err) {
-        UI.toast(err.message, 'err');
-        btn.disabled = false; btn.textContent = 'PLACE ORDER';
-        if (err.status === 409) viewBag();
-      }
-    });
+  const form = document.getElementById('guest-form');
+  const paintTotals = () => {
+    const fee = feeFor(form.county.value);
+    document.getElementById('fee-cell').innerHTML = fee === 0 ? '<span class="free">Free</span>' : UI.money(fee);
+    document.getElementById('total-cell').textContent = UI.money(total() + fee);
   };
-  render();
+  form.county.addEventListener('change', paintTotals);
+  paintTotals();
+  bindGps(gps, (msg, isErr) => {
+    const el = document.getElementById('gps-status');
+    el.innerHTML = msg;
+    el.style.color = isErr ? 'var(--danger, #b42318)' : '';
+    if (document.getElementById('gps-retry')) document.getElementById('gps-retry').onclick = () => document.getElementById('gps-btn').click();
+  });
+
+  document.getElementById('place-order').addEventListener('click', async (ev) => {
+    const btn = ev.target;
+    const fd = new FormData(form);
+    const v = (k) => String(fd.get(k) || '').trim();
+    const errors = {};
+    if (v('customerName').length < 2) errors.customerName = 'Please enter your full name.';
+    if (!/^\+?[0-9 ()-]{9,20}$/.test(v('customerPhone'))) errors.customerPhone = 'Enter a valid phone number.';
+    if (!v('county')) errors.county = 'Choose your county.';
+    if (!v('town')) errors.town = 'Enter your town.';
+    if (!v('address')) errors.address = 'Enter your delivery address.';
+    const msgs = Object.values(errors);
+    const box = document.getElementById('form-error');
+    if (msgs.length) { box.style.display = ''; box.textContent = msgs.join(' '); return; }
+    box.style.display = 'none';
+
+    const body = {
+      customerName: v('customerName'),
+      customerPhone: v('customerPhone'),
+      county: v('county'),
+      town: v('town'),
+      address: v('address'),
+      landmark: v('landmark'),
+      notes: v('notes'),
+      email: v('email'),
+      paymentMethod: 'cash_on_delivery',
+    };
+    if (gps.latitude !== null && gps.longitude !== null) {
+      body.latitude = gps.latitude;
+      body.longitude = gps.longitude;
+      body.locationSource = 'gps';
+    }
+    btn.disabled = true; btn.textContent = 'PLACING ORDER…';
+    try {
+      const d = await API.post('/api/checkout', body);
+      viewOrderDone(d);
+    } catch (err) {
+      box.style.display = ''; box.textContent = err.message;
+      btn.disabled = false; btn.textContent = 'PLACE ORDER';
+      if (err.status === 409) viewBag();
+    }
+  });
 }
 
 async function viewOrderDone(d) {
-  await refreshSession();
   const o = d.order;
-  const failed = !d.ok;
   $view().innerHTML = `
     <div class="page" style="max-width:760px">
       <div class="panel" style="text-align:center;padding:44px 30px">
-        <div class="ic-lg">${failed ? '<svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>' : '<svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg>'}</div>
-        <h1 style="margin-bottom:6px">${failed ? 'Payment unsuccessful' : 'Thank you for your order!'}</h1>
+        <div class="ic-lg"><svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg></div>
+        <h1 style="margin-bottom:6px">Thank you for your order!</h1>
         <p style="color:var(--stone)">
-          Order <strong style="color:var(--ink)">${esc(o.order_number)}</strong><br/>
-          ${failed
-            ? 'Your card was declined (simulated). The order was cancelled, stock was returned to the catalogue and your bag was restored — you can try again.'
-            : `Payment status: <strong style="color:var(--ink)">${esc(o.payment_status)}</strong> — ${esc(d.payment_message || 'processsing via demo provider')}.`}
+          Order number <strong style="color:var(--ink)">${esc(o.order_number)}</strong><br/>
+          Payment: <strong style="color:var(--ink)">Cash on delivery</strong>. Keep your order number and phone number to track it.
         </p>
         <div class="sum-row" style="max-width:340px;margin:18px auto"><span>Total</span><strong>${UI.money(o.total)}</strong></div>
         <div class="hero-ctas" style="justify-content:center">
-          <a class="btn btn-dark" href="#/orders">TRACK MY ORDER</a>
+          <a class="btn btn-dark" href="#/track">TRACK MY ORDER</a>
           <a class="btn" href="#/shop">CONTINUE SHOPPING</a>
         </div>
       </div>
@@ -729,215 +657,11 @@ function bindTrackForm() {
   });
 }
 
-async function viewOrders() {
-  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
-  $view().innerHTML = '<div class="page"><h1>My Orders</h1><div class="skeleton" style="height:220px"></div></div>';
-  let listHtml;
-  try {
-    const d = await API.get('/api/orders/my');
-    if (!d.rows.length) {
-      listHtml = '<div class="empty"><h3>No orders yet</h3><p>When you place an order it will appear here with live tracking.</p><a class="btn btn-dark" href="#/shop">START SHOPPING</a></div>';
-    } else {
-      listHtml = d.rows.map((o) => `
-        <a class="order-card" href="#/order/${o.id}" style="display:block">
-          <div class="oc-top">
-            <span class="oc-no">${esc(o.order_number)}</span>
-            <span>${new Date(o.created_at).toLocaleDateString()}</span>
-            <span>${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${UI.money(o.total)}</span>
-            <span>${statusChip(o.status)} ${o.payment_status === 'paid' ? statusChip('paid') : ''}</span>
-          </div>
-          <div style="margin-top:10px;font-size:13.5px;color:#444">
-            ${o.items.slice(0, 3).map((i) => esc(i.product_name) + ` × ${i.qty}`).join(' · ')}${o.items.length > 3 ? ' …' : ''}
-          </div>
-        </a>`).join('');
-    }
-  } catch (e) { listHtml = `<div class="empty"><h3>${esc(e.message)}</h3></div>`; }
-  $view().innerHTML = `<div class="page"><h1>My Orders</h1>${listHtml}${trackPanelHtml()}</div>`;
+/* -------------------------------------------------- track an order (guest) */
+async function viewTrack() {
+  $view().innerHTML = `<div class="page" style="max-width:760px"><h1>Track your order</h1><p style="color:var(--stone);font-size:14px">Enter the order number from your confirmation and the phone number you gave at checkout.</p>${trackPanelHtml()}</div>`;
   bindTrackForm();
 }
-
-async function viewOrder(id) {
-  if (!(await ensureOpenSession())) return;
-  $view().innerHTML = '<div class="page"><div class="skeleton" style="height:300px"></div></div>';
-  let o;
-  try { o = (await API.get(`/api/orders/my/${id}`)).order; }
-  catch (e) { $view().innerHTML = `<div class="page empty"><h3>Order not found</h3><p>${esc(e.message)}</p></div>`; return; }
-
-  const stepIdx = ORDER_STEPS.indexOf(o.status);
-  const cancelled = ['cancelled', 'refunded'].includes(o.status);
-  $view().innerHTML = `
-    <div class="page" style="max-width:900px">
-      <a class="link-btn" href="#/orders">← Back to orders</a>
-      <h1 style="margin-top:14px">${esc(o.order_number)} ${statusChip(o.status)}</h1>
-      <p style="color:var(--stone);font-size:13.5px">Placed ${new Date(o.created_at).toLocaleString()} · Payment: ${statusChip(o.payment_status)}</p>
-
-      ${cancelled ? `<div class="notice err">This order was ${esc(o.status)}. ${o.payment_status === 'refunded' ? 'A refund was issued and stock was returned to the catalogue.' : ''}</div>` : `
-      <div class="timeline">
-        ${ORDER_STEPS.map((s, i) => `<div class="tl-step ${i <= stepIdx ? 'done' : ''}">${s.toUpperCase()}</div>`).join('')}
-      </div>`}
-
-      <div class="panel">
-        <h3>Items</h3>
-        ${o.items.map((i) => `
-          <div class="line-item" style="grid-template-columns:70px 1fr auto">
-            <div class="thumb"></div>
-            <div><div class="li-name">${esc(i.product_name)}</div>
-              <div class="li-var">${esc(i.size || '')} / ${esc(i.colour || '')} · ${esc(i.sku || '')}</div>
-              <div class="li-var">Qty ${i.qty}</div></div>
-            <div class="li-price">${UI.money(i.line_total)}<br/><small style="color:var(--stone)">@ ${UI.money(i.unit_price)}</small></div>
-          </div>`).join('')}
-        <div style="margin-top:14px">
-          <div class="sum-row"><span>Subtotal</span><span>${UI.money(o.subtotal)}</span></div>
-          <div class="sum-row"><span>Shipping</span><span>${o.shipping === 0 ? 'Free' : UI.money(o.shipping)}</span></div>
-          <div class="sum-row total"><span>Total</span><span>${UI.money(o.total)}</span></div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <h3>Delivery</h3>
-        ${o.address ? `<p style="font-size:14px;margin:0">${esc(o.address.full_name)}<br/>${esc(o.address.street)}<br/>${esc(o.address.city)} ${esc(o.address.postal_code)} ${esc(o.address.country)}<br/>${esc(o.address.phone || '')}</p>` : '<p style="color:var(--stone)">No address recorded.</p>'}
-        <p style="font-size:13px;color:var(--stone)">Method: ${esc(o.shipping_method)} delivery</p>
-      </div>
-    </div>`;
-}
-
-/* -------------------------------------------------- account */
-async function viewAccount(tab = 'profile') {
-  if (!(await ensureOpenSession())) { $view().innerHTML = '<div class="page empty"><h3>Could not start your session</h3></div>'; return; }
-  $view().innerHTML = `
-    <div class="page">
-      <h1>My Account</h1>
-      <div class="acct-layout">
-        <nav class="acct-nav">
-          <button data-tab="profile" class="${tab === 'profile' ? 'on' : ''}">Profile</button>
-          <button data-tab="addresses" class="${tab === 'addresses' ? 'on' : ''}">Addresses</button>
-          <button data-tab="orders" class="${tab === 'orders' ? 'on' : ''}">Orders</button>
-          <button data-tab="wishlist" class="${tab === 'wishlist' ? 'on' : ''}">Wishlist</button>
-          <button data-tab="logout" style="color:var(--warn)">Log out</button>
-        </nav>
-        <section id="acct-body"><div class="skeleton" style="height:240px"></div></section>
-      </div>
-    </div>`;
-  UI.qsa('.acct-nav [data-tab]').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.tab === 'logout') return doLogout();
-    location.hash = `#/account?tab=${b.dataset.tab}`;
-  }));
-  const body = document.getElementById('acct-body');
-
-  if (tab === 'orders') { location.hash = '#/orders'; return; }
-  if (tab === 'wishlist') { location.hash = '#/wishlist'; return; }
-
-  if (tab === 'profile') {
-    const open = isOpenUser(state.user);
-    body.innerHTML = `
-      <div class="panel">
-        <h3>Profile details</h3>
-        ${open ? '<div class="notice">This is an <strong>open session</strong> — no sign-in was needed. Your bag, wishlist and orders are kept on this account automatically.</div>' : ''}
-        <form id="prof-form" class="form-grid">
-          <label class="field">Name<input name="name" required value="${esc(state.user.name)}"/></label>
-          <label class="field">Email<input value="${esc(state.user.email)}" disabled/></label>
-          <label class="field">Phone<input name="phone" value="${esc(state.user.phone || '')}"/></label>
-          ${open ? '' : `
-          <div class="full" style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;margin-top:6px">
-            <strong style="font-size:13px">CHANGE PASSWORD</strong>
-          </div>
-          <label class="field">Current password<input type="password" name="current_password" autocomplete="current-password"/></label>
-          <label class="field">New password<input type="password" name="new_password" autocomplete="new-password"/></label>`}
-          <p class="form-error full" data-error style="grid-column:1/-1"></p>
-          <button class="btn btn-dark" type="submit" style="grid-column:1/-1">SAVE CHANGES</button>
-        </form>
-      </div>`;
-    document.getElementById('prof-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const errEl = e.target.querySelector('[data-error]');
-      errEl.textContent = '';
-      const body2 = Object.fromEntries(new FormData(e.target).entries());
-      if (!body2.new_password) { delete body2.new_password; delete body2.current_password; }
-      try {
-        const d = await API.put('/api/account/profile', body2);
-        state.user = d.user;
-        renderAuthAffordance();
-        UI.toast('Profile updated');
-      } catch (err) { errEl.textContent = err.details ? Object.values(err.details)[0] : err.message; }
-    });
-    return;
-  }
-
-  // addresses tab
-  try {
-    const d = await API.get('/api/addresses');
-    body.innerHTML = `
-      <div class="panel">
-        <h3>Saved addresses</h3>
-        <div id="addr-rows">
-          ${d.addresses.map((a) => `
-            <div class="addr-card" style="cursor:default">
-              <span><strong>${esc(a.label)}</strong> ${a.is_default ? '· <em>default</em>' : ''}<br/>
-              ${esc(a.full_name)}<br/>${esc(a.street)}, ${esc(a.city)} ${esc(a.postal_code)} ${esc(a.country)}<br/>${esc(a.phone || '')}</span>
-              <span style="margin-left:auto;display:flex;gap:10px;align-self:flex-start">
-                ${a.is_default ? '' : `<button class="link-btn" data-def="${a.id}">Set default</button>`}
-                <button class="link-btn" data-del="${a.id}" style="color:var(--warn)">Delete</button>
-              </span>
-            </div>`).join('') || '<p style="color:var(--stone)">No addresses saved yet.</p>'}
-        </div>
-        <h3 style="margin-top:24px">Add address</h3>
-        <form id="addr-form" class="form-grid">
-          <label class="field full">Full name<input name="full_name" required value="${esc(state.user.name)}"/></label>
-          <label class="field full">Street<input name="street" required/></label>
-          <label class="field">City<input name="city" required/></label>
-          <label class="field">State<input name="state"/></label>
-          <label class="field">Postal code<input name="postal_code"/></label>
-          <label class="field">Country<input name="country" required/></label>
-          <label class="field">Phone<input name="phone"/></label>
-          <label class="field">Label<select name="label"><option>Home</option><option>Work</option><option>Other</option></select></label>
-          <label class="field full" style="flex-direction:row;gap:8px;align-items:center">
-            <input type="checkbox" name="is_default" value="true" style="width:auto"/> Set as default
-          </label>
-          <p class="form-error" data-error style="grid-column:1/-1"></p>
-          <button class="btn btn-dark" type="submit" style="grid-column:1/-1">SAVE ADDRESS</button>
-        </form>
-      </div>`;
-    UI.qsa('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-      try { await API.del(`/api/addresses/${b.dataset.del}`); UI.toast('Address removed'); viewAccount('addresses'); }
-      catch (e) { UI.toast(e.message, 'err'); }
-    }));
-    UI.qsa('[data-def]').forEach((b) => b.addEventListener('click', async () => {
-      try {
-        const list = await API.get('/api/addresses');
-        const a = list.addresses.find((x) => String(x.id) === b.dataset.def);
-        await API.put(`/api/addresses/${a.id}`, { ...a, is_default: true });
-        UI.toast('Default address updated'); viewAccount('addresses');
-      } catch (e) { UI.toast(e.message, 'err'); }
-    }));
-    document.getElementById('addr-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const errEl = e.target.querySelector('[data-error]');
-      errEl.textContent = '';
-      try {
-        await API.post('/api/addresses', Object.fromEntries(new FormData(e.target).entries()));
-        UI.toast('Address saved');
-        viewAccount('addresses');
-      } catch (err) { errEl.textContent = err.details ? Object.values(err.details)[0] : err.message; }
-    });
-  } catch (e) { body.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
-}
-
-async function doLogout() {
-  try { await API.post('/api/auth/logout'); } catch (_) { /* ignore */ }
-  state.user = null;
-  await refreshSession();
-  UI.toast('Signed out — browsing openly again.');
-  location.hash = '#/';
-  router();
-}
-
-/* -------------------------------------------------- about */
-const ABOUT_SECTIONS = {
-  story: { title: 'Our story', body: ['My Brand is a modern fashion house built on one idea: fewer, better pieces.', 'Every collection is designed to be worn for years, styled many ways, and kept out of the landfill for as long as possible.'] },
-  sustainability: { title: 'Sustainability', body: ['We buy fewer pieces, make them to last, and only restock what sells.', 'Details of our materials and suppliers will be published here.'] },
-  stores: { title: 'Stores', body: ['My Brand is currently available to shop online.', 'Store locations will be listed here once they are confirmed.'] },
-  contact: { title: 'Contact', body: ['For help with an order, open Order tracking in the footer and enter your order number and email.', 'General enquiries contact details will be listed here.'] },
-};
 
 function viewAbout(section) {
   const sec = ABOUT_SECTIONS[section];
@@ -958,7 +682,7 @@ function viewAbout(section) {
     <div class="about-grid">
       <div class="ag-card"><h3>Real database, real rules</h3><p>Every product, price and stock level you see is read from the database through the API. Admin changes appear here immediately — there is no separate “demo data” copy for the storefront.</p></div>
       <div class="ag-card"><h3>Safe checkout</h3><p>Stock is validated and decremented inside a database transaction with conditional updates, so two shoppers can never buy the last item at the same time.</p></div>
-      <div class="ag-card"><h3>One account, everything synced</h3><p>Your bag, wishlist, addresses and orders live on your account. Signing in merges your guest bag automatically.</p></div>
+      <div class="ag-card"><h3>No account needed</h3><p>Shop, choose cash on delivery and track your order with its number and phone number. No sign-up, ever.</p></div>
     </div>`;
 }
 
@@ -1024,11 +748,8 @@ async function router() {
       case 'shop': return viewShop(query);
       case 'product': return viewProduct(parts[1]);
       case 'bag': return viewBag();
-      case 'wishlist': return viewWishlist();
       case 'checkout': return viewCheckout();
-      case 'orders': return viewOrders();
-      case 'order': return viewOrder(parts[1]);
-      case 'account': return viewAccount(query.tab || 'profile');
+      case 'track': return viewTrack();
       case 'about': return viewAbout(parts[1]);
       case 'collections': return viewCollections();
       default: return viewHome();
@@ -1041,8 +762,6 @@ async function router() {
 /* -------------------------------------------------- boot */
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('year').textContent = new Date().getFullYear();
-
-  // no sign-in page: identity (when needed) comes from the open-session API
 
   // product page back button: return to the previous page, or the shop
   document.getElementById('page-back').addEventListener('click', goBackOnSite);

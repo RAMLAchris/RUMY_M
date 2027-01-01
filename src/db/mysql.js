@@ -577,9 +577,10 @@ class MysqlRepo {
   /** Creates order + items + stock decrements + movement rows, atomically. */
   async createOrder({ userId = null, guest = {}, subtotal, shipping, total, items, shippingMethod, notes }) {
     const res = await this._run(
-      `INSERT INTO orders (order_number, user_id, customer_name, customer_phone, landmark, delivery_latitude, delivery_longitude, location_source, subtotal, shipping, total, status, payment_status, shipping_method, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, ?)`,
-      [orderNumber(), userId ? Number(userId) : null, guest.name || null, guest.phone || null, guest.landmark || null,
+      `INSERT INTO orders (order_number, user_id, customer_name, customer_phone, customer_email, delivery_county, delivery_town, delivery_address, landmark, delivery_latitude, delivery_longitude, location_source, subtotal, shipping, total, status, payment_status, shipping_method, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, ?)`,
+      [orderNumber(), userId ? Number(userId) : null, guest.name || null, guest.phone || null, guest.email || null,
+       guest.county || null, guest.town || null, guest.address || null, guest.landmark || null,
        guest.latitude ?? null, guest.longitude ?? null, guest.locationSource || null,
        money(subtotal), money(shipping), money(total), shippingMethod || 'standard', notes || null]
     );

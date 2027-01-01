@@ -193,6 +193,10 @@ CREATE TABLE IF NOT EXISTS orders (
   delivery_latitude  NUMERIC(9,6)  NULL,
   delivery_longitude NUMERIC(9,6)  NULL,
   location_source VARCHAR(10)   NULL CHECK (location_source IN ('gps','manual')),
+  customer_email  VARCHAR(190)  NULL,
+  delivery_county VARCHAR(60)   NULL,
+  delivery_town   VARCHAR(120)  NULL,
+  delivery_address VARCHAR(255) NULL,
   address_id      BIGINT        NULL REFERENCES addresses(id) ON DELETE SET NULL,
   subtotal        NUMERIC(10,2) NOT NULL,
   shipping        NUMERIC(10,2) NOT NULL DEFAULT 0,
@@ -218,6 +222,10 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS landmark VARCHAR(200) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_latitude NUMERIC(9,6) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_longitude NUMERIC(9,6) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS location_source VARCHAR(10) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_email VARCHAR(190) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_county VARCHAR(60) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_town VARCHAR(120) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_address VARCHAR(255) NULL;
 
 CREATE TABLE IF NOT EXISTS order_items (
   id           BIGSERIAL     PRIMARY KEY,

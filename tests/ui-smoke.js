@@ -100,13 +100,11 @@ async function loadPage(path, label) {
   check('product detail renders', !!ok && doc.querySelector('.pdp-info h1').textContent.length > 2, JSON.stringify(errors).slice(0, 300));
   check('product detail: size swatches', doc.querySelectorAll('[data-size]').length > 0);
 
-  // anonymous visitor opens the wishlist → open session must kick in silently
-  dom.window.location.hash = '#/wishlist';
-  ok = await waitFor(() => {
-    const h = doc.querySelector('#view .empty h3');
-    return h && /wishlist is empty/i.test(h.textContent);
-  });
-  check('anonymous wishlist opens via silent open session', !!ok, JSON.stringify(errors).slice(0, 300));
+  // guest checkout page: no sign-in, name/phone/county/town/address fields, GPS optional
+  dom.window.location.hash = '#/checkout';
+  ok = await waitFor(() => doc.querySelector('#view .page h1') && /checkout/i.test(doc.querySelector('#view .page h1').textContent) && doc.querySelector('#view form') || doc.querySelector('#view .empty'));
+  check('checkout has no sign-in step', !doc.querySelector('input[type=password]'));
+  check('no wishlist/account links in header menu', !doc.querySelector('a[href="#/wishlist"], a[href="#/account"]'));
   check('storefront: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 500));
   dom.window.close();
 

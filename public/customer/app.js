@@ -152,14 +152,18 @@ async function viewHome() {
 
   $view().innerHTML = `
     <section class="hero hero-home">
-      <img class="hero-bg" src="/img/gen/hero-men.jpg" alt="New collection" />
-      <div class="hero-copy">
-        <div class="hero-kicker">New Collection</div>
-        <h1>Dress<br/>Better. Live<br/>Better.</h1>
-        <p>Timeless styles. Premium fabrics. Made for every you.</p>
-        <a class="btn btn-dark" href="#/shop?sort=newest&new=1">SHOP NEW ARRIVALS</a>
+      <div id="hero-slides">
+        <div class="hero-slide active">
+          <img class="hero-bg" src="/img/gen/hero-men.jpg" alt="New collection" />
+          <div class="hero-copy">
+            <div class="hero-kicker">New Collection</div>
+            <h1>Dress<br/>Better. Live<br/>Better.</h1>
+            <p>Timeless styles. Premium fabrics. Made for every you.</p>
+            <a class="btn btn-dark" href="#/shop?sort=newest&new=1">SHOP NEW ARRIVALS</a>
+          </div>
+        </div>
       </div>
-      <ol class="hero-steps" aria-hidden="true"><li>01</li><li>02</li><li>03</li></ol>
+      <ol class="hero-steps" id="hero-dots" aria-label="Choose product"></ol>
     </section>
 
     <section class="section cat-section">
@@ -190,7 +194,55 @@ async function viewHome() {
     bindCardActions($view());
     UI.bindImgFallbacks($view());
     setupHomeRows();
+    buildHero(b.rows);
   } catch (e) { UI.toast(e.message, 'err'); }
+}
+
+/* Home hero: a slideshow of products. Each slide stays for 5 seconds, then crossfades to the next. */
+const HERO_MS = 5000;
+const heroState = { idx: 0, count: 0, timer: null };
+function showHeroSlide(i) {
+  const box = document.getElementById('hero-slides');
+  const dots = document.getElementById('hero-dots');
+  if (!box) return;
+  [...box.children].forEach((el, k) => el.classList.toggle('active', k === i));
+  if (dots) [...dots.children].forEach((el, k) => el.classList.toggle('active', k === i));
+}
+function startHeroTimer() {
+  clearInterval(heroState.timer);
+  heroState.timer = setInterval(() => {
+    if (!document.getElementById('hero-slides')) { clearInterval(heroState.timer); return; }
+    heroState.idx = (heroState.idx + 1) % heroState.count;
+    showHeroSlide(heroState.idx);
+  }, HERO_MS);
+}
+function buildHero(products) {
+  const box = document.getElementById('hero-slides');
+  const dots = document.getElementById('hero-dots');
+  if (!box || !dots || !products.length) return;
+  clearInterval(heroState.timer);
+  box.innerHTML = products.map((p, i) => `
+    <div class="hero-slide${i === 0 ? ' active' : ''}">
+      <img class="hero-bg" src="${esc(p.primary_image || '')}" alt="${esc(p.name)}" />
+      <div class="hero-copy">
+        <div class="hero-kicker">${esc(p.category_name || 'New Collection')}</div>
+        <h1>${esc(p.name)}</h1>
+        <p>${UI.money(p.effective_price)}</p>
+        <a class="btn btn-dark" href="#/product/${esc(p.slug)}">SHOP NOW</a>
+      </div>
+    </div>`).join('');
+  dots.innerHTML = products.map((_, i) => `<li><button type="button" data-go="${i}" aria-label="Show product ${i + 1}"></button></li>`).join('');
+  dots.onclick = (e) => {
+    const b = e.target.closest('[data-go]');
+    if (!b) return;
+    heroState.idx = Number(b.dataset.go);
+    showHeroSlide(heroState.idx);
+    startHeroTimer();
+  };
+  heroState.count = products.length;
+  heroState.idx = 0;
+  showHeroSlide(0);
+  startHeroTimer();
 }
 
 /* Home product grid: show two rows, then MORE reveals the rest. */

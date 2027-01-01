@@ -172,15 +172,6 @@ async function viewHome() {
       <div id="best-grid">${skeletonGrid(5)}</div>
     </section>
 
-    <section class="refresh-banner" style="background-image:url('/img/gen/refresh-wardrobe.jpg')">
-      <div class="refresh-copy">
-        <small>NEW SEASON. NEW YOU.</small>
-        <h2>Refresh Your<br/>Wardrobe</h2>
-        <p>Explore the latest styles curated for the season.</p>
-        <a class="btn btn-dark" href="#/shop?sort=newest&new=1">EXPLORE COLLECTION</a>
-      </div>
-    </section>
-
     <section class="features-row">
       <div class="feat"><span class="feat-ic">◆</span><div><strong>PREMIUM QUALITY</strong><p>Finest fabrics, crafted for comfort</p></div></div>
       <div class="feat"><span class="feat-ic">↺</span><div><strong>EASY RETURNS</strong><p>Simple returns within 7 days</p></div></div>

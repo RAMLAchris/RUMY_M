@@ -118,6 +118,7 @@ async function loadPage(path, label) {
   dom.window.location.hash = '#/checkout';
   ok = await waitFor(() => doc.querySelector('#view .page h1') && /checkout/i.test(doc.querySelector('#view .page h1').textContent) && doc.querySelector('#view form') || doc.querySelector('#view .empty'));
   check('checkout: optional GPS button present in delivery section', !!doc.querySelector('#gps-btn') && !!doc.querySelector('.gps-box'), `hash=${dom.window.location.hash} bag=${doc.getElementById('bag-count') && doc.getElementById('bag-count').textContent} view=${(doc.querySelector('#view').textContent || '').slice(0,120)}`);
+  check('checkout asks only for name and phone (no county/town/address)', !!doc.querySelector('[name=customerName]') && !!doc.querySelector('[name=customerPhone]') && !doc.querySelector('[name=county], [name=town], [name=address], [name=email]'));
   check('checkout has no sign-in step', !doc.querySelector('input[type=password]'));
   check('no wishlist/account links in header menu', !doc.querySelector('a[href="#/wishlist"], a[href="#/account"]'));
   check('storefront: no JS errors overall', errors.length === 0, JSON.stringify(errors).slice(0, 500));

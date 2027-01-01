@@ -617,7 +617,7 @@ function deliveryHtml(o) {
   } else if (o.address) {
     html += `<p style="font-size:13.5px;margin:0 0 8px;line-height:1.7">${esc(o.address.full_name)}<br/>${esc(o.address.street)}<br/>${esc(o.address.city)} ${esc(o.address.postal_code || '')}<br/>${esc(o.address.country || '')}</p>`;
   } else {
-    html += '<p class="cell-sub">No delivery address on file.</p>';
+    html += '<p class="cell-sub">No address given. Contact the customer by phone.</p>';
   }
   const lat = o.delivery_latitude, lng = o.delivery_longitude;
   if (lat != null && lng != null && o.location_source === 'gps') {
@@ -628,7 +628,7 @@ function deliveryHtml(o) {
       <iframe title="Delivery map" loading="lazy" style="width:100%;height:220px;border:0;border-radius:10px;margin:8px 0" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&amp;layer=mapnik&amp;marker=${la},${lo}"></iframe>
       <p style="margin:0;font-size:13px"><a href="https://www.google.com/maps?q=${la},${lo}" target="_blank" rel="noopener">Open in Google Maps</a> · <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${la},${lo}" target="_blank" rel="noopener">Get directions</a></p>`;
   } else {
-    html += '<div class="kv"><span class="k">Location</span><span class="chip draft">Manual address (no GPS)</span></div>';
+    html += `<div class="kv"><span class="k">Location</span><span class="chip draft">${hasGuest || o.address ? 'Manual address (no GPS)' : 'No location shared'}</span></div>`;
   }
   return html;
 }

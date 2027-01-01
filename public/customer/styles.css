@@ -445,7 +445,13 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .hero-slide img.hero-bg { transform: scale(1.06); transition: transform 5.5s ease; }
 .hero-slide.active img.hero-bg { transform: scale(1); }
 /* Product slides: show the whole product photo (not cropped), on the right of the banner */
-.hero-home .hero-slide.is-product img.hero-bg { object-fit: contain; object-position: 78% 50%; background: #e9e9e9; }
+/* Product photos blend into the banner: light areas multiply into the background and the edges fade out */
+.hero-home .hero-slide.is-product img.hero-bg {
+  object-fit: contain; object-position: 78% 50%; background: none;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(closest-side, #000 74%, transparent 100%);
+          mask-image: radial-gradient(closest-side, #000 74%, transparent 100%);
+}
 .hero-home .hero-slide.is-product img.hero-bg, .hero-home .hero-slide.is-product.active img.hero-bg { transform: none; transition: opacity 1.1s ease; }
 @media (max-width: 720px) {
   .hero-home .hero-slide.is-product img.hero-bg { object-position: 50% 62%; }

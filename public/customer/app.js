@@ -170,8 +170,8 @@ async function viewHome() {
     </section>
 
     <section class="section">
-      <div class="section-title"><small>BEST SELLERS</small></div>
-      <div id="best-grid">${skeletonGrid(5)}</div>
+      <div class="section-title"><small>ALL PRODUCTS</small></div>
+      <div id="best-grid">${skeletonGrid(8)}</div>
     </section>
 
     <section class="features-row">
@@ -182,10 +182,10 @@ async function viewHome() {
     </section>`;
 
   try {
-    const b = await API.get('/api/products?featured=1&limit=5');
+    const b = await API.get('/api/products?limit=60');
     document.getElementById('best-grid').innerHTML = b.rows.length
-      ? `<div class="grid grid-5">${b.rows.map(productCard).join('')}</div>`
-      : '<div class="empty">No best sellers yet.</div>';
+      ? `<div class="grid">${b.rows.map(productCard).join('')}</div>`
+      : '<div class="empty">No products yet.</div>';
     bindCardActions($view());
     UI.bindImgFallbacks($view());
   } catch (e) { UI.toast(e.message, 'err'); }

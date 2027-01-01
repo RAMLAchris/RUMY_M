@@ -44,6 +44,7 @@ function validateCustomer(input = {}) {
   const errors = {};
   const name = cleanText(input.customerName, 120);
   const phone = cleanText(input.customerPhone, 40).replace(/[\s()-]/g, '');
+  // Only name and phone are required. Everything else is optional.
   const email = cleanText(input.email, 190);
   const county = cleanText(input.county, 60);
   const town = cleanText(input.town, 120);
@@ -54,9 +55,6 @@ function validateCustomer(input = {}) {
   if (name.length < 2) errors.customerName = 'Please enter your full name.';
   if (!/^\+?\d{9,15}$/.test(phone)) errors.customerPhone = 'Enter a valid phone number (for example 0712345678).';
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email or leave it blank.';
-  if (!county) errors.county = 'Choose your county.';
-  if (!town) errors.town = 'Enter your town.';
-  if (!address) errors.address = 'Enter your delivery address.';
 
   // Optional location. GPS is never required; coordinates must be real and in range.
   let latitude = null;
@@ -124,9 +122,9 @@ async function placeOrder(userId, guestKey, body = {}) {
         name: customer.name,
         phone: customer.phone,
         email: customer.email || null,
-        county: customer.county,
-        town: customer.town,
-        address: customer.address,
+        county: customer.county || null,
+        town: customer.town || null,
+        address: customer.address || null,
         landmark: customer.landmark || null,
         latitude: customer.latitude,
         longitude: customer.longitude,

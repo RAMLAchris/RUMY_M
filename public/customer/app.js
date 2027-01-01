@@ -445,14 +445,13 @@ async function viewBag() {
 }
 
 /* -------------------------------------------------- guest checkout (no account) */
-const COUNTIES = ['Nairobi','Kiambu','Machakos','Kajiado','Mombasa','Kisumu','Nakuru','Uasin Gishu','Kisii','Nyeri','Other'];
 
 /* Optional GPS location. Permission is requested only when the customer taps the button.
-   GPS never replaces the typed address, county, town or phone number. */
+   GPS is never required and never replaces the customer's name or phone number. */
 function gpsBlockHtml() {
   return `<div class="gps-box full" id="gps-block">
       <button class="btn btn-dark gps-share" type="button" id="gps-btn">📍 SHARE MY LOCATION</button>
-      <p class="gps-hint">Optional. Helps the rider find you. Your typed address is still required.</p>
+      <p class="gps-hint">Optional. Helps the rider find you.</p>
       <div id="gps-status" aria-live="polite"></div>
     </div>`;
 }
@@ -464,8 +463,8 @@ function mapEmbedUrl(lat, lng) {
 }
 
 /* Wires the GPS button. `gps` is the shared { latitude, longitude, accuracy } state read at submit.
-   `focusAddress` lets the customer drop back to typing their address. */
-function bindGps(gps, focusAddress) {
+   `onSkip` runs when the customer continues without a location. */
+function bindGps(gps, onSkip) {
   const btn = document.getElementById('gps-btn');
   const box = document.getElementById('gps-status');
   if (!btn) return;
@@ -478,7 +477,7 @@ function bindGps(gps, focusAddress) {
       gps.latitude = null; gps.longitude = null; gps.accuracy = null;
       box.innerHTML = ''; btn.disabled = false;
     };
-    if (q('gps-manual')) q('gps-manual').onclick = () => { focusAddress(); };
+    if (q('gps-manual')) q('gps-manual').onclick = () => { onSkip(); };
   };
 
   const fail = (err) => {
@@ -486,15 +485,15 @@ function bindGps(gps, focusAddress) {
     btn.disabled = false;
     const denied = err && err.code === 1;
     show(`<div class="gps-note gps-bad">${denied
-      ? 'Location permission was blocked. You can allow it in your browser settings and try again, or type your address.'
-      : 'We could not get your location. Try again, or type your address.'}</div>
+      ? 'Location permission was blocked. You can allow it in your browser settings and try again, or continue without it.'
+      : 'We could not get your location. Try again, or continue without it.'}</div>
       <div class="gps-actions"><button class="link-btn" type="button" id="gps-retry">Try again</button>
-      <button class="link-btn" type="button" id="gps-manual">Enter address manually</button></div>`);
+      <button class="link-btn" type="button" id="gps-manual">Continue without location</button></div>`);
   };
 
   const capture = () => {
-    if (!navigator.geolocation) return show('<div class="gps-note gps-bad">Location is not supported on this browser. Please type your address.</div>');
-    if (!window.isSecureContext) return show('<div class="gps-note gps-bad">Location needs a secure (HTTPS) page. Please type your address.</div>');
+    if (!navigator.geolocation) return show('<div class="gps-note gps-bad">Location is not supported on this browser. You can continue without it.</div>');
+    if (!window.isSecureContext) return show('<div class="gps-note gps-bad">Location needs a secure (HTTPS) page. You can continue without it.</div>');
     btn.disabled = true;
     show('<div class="gps-note">Getting your location…</div>');
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -507,7 +506,7 @@ function bindGps(gps, focusAddress) {
         <div class="gps-actions"><a href="https://www.google.com/maps?q=${gps.latitude},${gps.longitude}" target="_blank" rel="noopener">Open in Google Maps</a>
         <button class="link-btn" type="button" id="gps-retry">Retry</button>
         <button class="link-btn" type="button" id="gps-remove">Remove location</button></div>
-        <p class="gps-hint">We will still use the address you typed.</p>`);
+        <p class="gps-hint">Your name and phone number are used to contact you.</p>`);
     }, fail, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   };
 
@@ -521,18 +520,15 @@ async function viewCheckout() {
   catch (e) { $view().innerHTML = `<div class="page empty"><h3>${esc(e.message)}</h3></div>`; return; }
   if (!s.cart.items.length) { location.hash = '#/bag'; return; }
 
-  const fees = s.delivery_fees || {};
-  const feeFor = (county) => {
-    const k = String(county || '').trim().toLowerCase();
-    return Object.prototype.hasOwnProperty.call(fees, k) ? fees[k] : s.default_delivery_fee;
-  };
+  // Checkout only asks for name and phone, so the delivery fee is the default rate.
+  const fee = s.default_delivery_fee;
   const gps = { latitude: null, longitude: null, accuracy: null };
   const total = () => s.cart.subtotal;
 
   $view().innerHTML = `
     <div class="page">
       <h1>Checkout</h1>
-      <p style="color:var(--stone);font-size:14px;margin:-6px 0 18px">No account needed. Just tell us who and where.</p>
+      <p style="color:var(--stone);font-size:14px;margin:-6px 0 18px">No account needed. Just your name and phone number.</p>
       <div class="checkout-layout">
         <form id="guest-form" novalidate>
           <div class="panel">
@@ -540,20 +536,12 @@ async function viewCheckout() {
             <div class="form-grid">
               <label class="field full">Full name *<input name="customerName" required autocomplete="name" /></label>
               <label class="field full">Phone number *<input name="customerPhone" type="tel" required autocomplete="tel" placeholder="0712345678" /></label>
-              <label class="field full">Email <small style="color:var(--stone)">(optional)</small><input name="email" type="email" autocomplete="email" /></label>
             </div>
           </div>
           <div class="panel">
-            <h3>2 · Delivery</h3>
+            <h3>2 · Location <small style="font-weight:400;color:var(--stone)">(optional)</small></h3>
             <div class="form-grid">
               ${gpsBlockHtml()}
-              <label class="field">County *
-                <select name="county" required><option value="">Choose county</option>${COUNTIES.map((c) => `<option>${c}</option>`).join('')}</select>
-              </label>
-              <label class="field">Town *<input name="town" required /></label>
-              <label class="field full">Delivery address *<input name="address" required placeholder="Estate, street, house number" /></label>
-              <label class="field full">Landmark <small style="color:var(--stone)">(optional)</small><input name="landmark" /></label>
-              <label class="field full">Delivery instructions <small style="color:var(--stone)">(optional)</small><textarea name="notes" rows="2"></textarea></label>
             </div>
           </div>
           <div class="panel">
@@ -577,14 +565,12 @@ async function viewCheckout() {
     </div>`;
 
   const form = document.getElementById('guest-form');
-  const paintTotals = () => {
-    const fee = feeFor(form.querySelector('[name="county"]').value);
-    document.getElementById('fee-cell').innerHTML = fee === 0 ? '<span class="free">Free</span>' : UI.money(fee);
-    document.getElementById('total-cell').textContent = UI.money(total() + fee);
-  };
-  form.querySelector('[name="county"]').addEventListener('change', paintTotals);
-  paintTotals();
-  bindGps(gps, () => form.address.focus());
+  document.getElementById('fee-cell').innerHTML = fee === 0 ? '<span class="free">Free</span>' : UI.money(fee);
+  document.getElementById('total-cell').textContent = UI.money(total() + fee);
+  bindGps(gps, () => {
+    gps.latitude = null; gps.longitude = null; gps.accuracy = null;
+    document.getElementById('gps-status').innerHTML = '<div class="gps-note">Continuing without a shared location.</div>';
+  });
 
   document.getElementById('place-order').addEventListener('click', async (ev) => {
     const btn = ev.target;
@@ -593,9 +579,6 @@ async function viewCheckout() {
     const errors = {};
     if (v('customerName').length < 2) errors.customerName = 'Please enter your full name.';
     if (!/^\+?[0-9 ()-]{9,20}$/.test(v('customerPhone'))) errors.customerPhone = 'Enter a valid phone number.';
-    if (!v('county')) errors.county = 'Choose your county.';
-    if (!v('town')) errors.town = 'Enter your town.';
-    if (!v('address')) errors.address = 'Enter your delivery address.';
     const msgs = Object.values(errors);
     const box = document.getElementById('form-error');
     if (msgs.length) { box.style.display = ''; box.textContent = msgs.join(' '); return; }
@@ -604,12 +587,6 @@ async function viewCheckout() {
     const body = {
       customerName: v('customerName'),
       customerPhone: v('customerPhone'),
-      county: v('county'),
-      town: v('town'),
-      address: v('address'),
-      landmark: v('landmark'),
-      notes: v('notes'),
-      email: v('email'),
       paymentMethod: 'cash_on_delivery',
     };
     if (gps.latitude !== null && gps.longitude !== null) {
@@ -655,7 +632,7 @@ const ORDER_STEPS = ['pending', 'processing', 'shipped', 'delivered'];
 function trackPanelHtml() {
   return `<div class="panel track-panel" style="margin-top:34px">
       <h3>Track an order</h3>
-      <p class="track-sub">Enter the order number from your confirmation email and the email address used at checkout.</p>
+      <p class="track-sub">Enter the order number from your confirmation and the phone number you gave at checkout.</p>
       <form id="track-form" class="track-form">
         <input name="orderNumber" placeholder="Order number" autocomplete="off" required />
         <input name="phone" type="tel" placeholder="Phone number used at checkout" autocomplete="tel" required />

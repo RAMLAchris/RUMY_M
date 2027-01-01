@@ -54,7 +54,12 @@ const check = (name, cond, extra = '') => {
   const detail = r.json.data.product;
   check('product detail w/ variants+images+related',
     r.status === 200 && detail.variants.length > 0 && detail.images.length > 0 && Array.isArray(detail.related));
-  const variant = detail.variants.find((v) => v.stock > 3);
+  // Shared test database: restock this product through the admin API first, so repeated
+  // runs (each places several orders) never drain it and make the checkout tests fail.
+  const restockJar = makeJar();
+  await req('POST', '/api/auth/login', { jar: restockJar, body: { email: 'admin@mybrand.com', password: 'Admin123!' } });
+  for (const v of detail.variants) await req('PATCH', `/api/admin/inventory/${v.id}`, { jar: restockJar, body: { stock: 50 } });
+  const variant = (await req('GET', '/api/products/oversized-wool-coat')).json.data.product.variants.find((v) => v.stock > 3);
   const originalStock = variant.stock;
 
   console.log('— F: guest shopper (no account, no sign-in) —');
@@ -169,6 +174,16 @@ const check = (name, cond, extra = '') => {
   check('refund restocks inventory', stockAfterRefund === originalStock, `${originalStock} expected, got ${stockAfterRefund}`);
 
   console.log('— G: GPS location is optional, stored, and admin-only —');
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Phone Only', customerPhone: '0722000444' } });
+  check('name + phone only is enough to order', r.status === 201, JSON.stringify(r.json).slice(0, 160));
+  check('phone-only order uses the default delivery fee (KSh 500)', r.status === 201 && Number(r.json.data.order.shipping) === 500, `shipping=${r.json.data.order && r.json.data.order.shipping}`);
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Name Only' } });
+  check('phone still required', r.status === 400 && r.json.details && r.json.details.customerPhone, JSON.stringify(r.json).slice(0, 140));
+  r = await req('GET', '/api/cart', { jar: cust });
+  check('bag kept after missing-phone attempt', r.json.data.cart.count === 1, `count=${r.json.data.cart.count}`);
+  r = await req('DELETE', `/api/cart/items/${variant.id}`, { jar: cust });
   r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
   r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Half Coords', customerPhone: '0722000333', county: 'Nairobi', town: 'CBD', address: 'Tom Mboya St', latitude: -1.28 } });
   check('latitude without longitude rejected', r.status === 400 && r.json.details && r.json.details.location, JSON.stringify(r.json).slice(0, 140));

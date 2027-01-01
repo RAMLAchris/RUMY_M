@@ -172,6 +172,7 @@ async function viewHome() {
     <section class="section">
       <div class="section-title"><small>ALL PRODUCTS</small></div>
       <div id="best-grid">${skeletonGrid(8)}</div>
+      <div class="more-wrap" id="more-wrap" hidden><button class="btn btn-dark" id="more-btn" type="button">MORE</button></div>
     </section>
 
     <section class="features-row">
@@ -188,7 +189,32 @@ async function viewHome() {
       : '<div class="empty">No products yet.</div>';
     bindCardActions($view());
     UI.bindImgFallbacks($view());
+    setupHomeRows();
   } catch (e) { UI.toast(e.message, 'err'); }
+}
+
+/* Home product grid: show two rows, then MORE reveals the rest. */
+const homeRows = { expanded: false, bound: false };
+function applyHomeRows() {
+  const grid = document.querySelector('#best-grid .grid');
+  const wrap = document.getElementById('more-wrap');
+  if (!grid || !wrap) return;
+  const cards = [...grid.children];
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+  const limit = cols * 2;
+  cards.forEach((c, i) => { c.hidden = !homeRows.expanded && i >= limit; });
+  wrap.hidden = homeRows.expanded || cards.length <= limit;
+}
+function setupHomeRows() {
+  homeRows.expanded = false;
+  applyHomeRows();
+  if (!homeRows.bound) {
+    homeRows.bound = true;
+    window.addEventListener('resize', () => applyHomeRows());
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'more-btn') { homeRows.expanded = true; applyHomeRows(); }
+    });
+  }
 }
 
 /* -------------------------------------------------- shop */

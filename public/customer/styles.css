@@ -444,6 +444,11 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .hero-slide.active { opacity: 1; }
 .hero-slide img.hero-bg { transform: scale(1.06); transition: transform 5.5s ease; }
 .hero-slide.active img.hero-bg { transform: scale(1); }
+/* Product slides: show the whole product photo (not cropped), on the right of the banner */
+.hero-home .hero-slide.is-product img.hero-bg { object-fit: contain; object-position: 78% 50%; background: #e9e9e9; }
+@media (max-width: 720px) {
+  .hero-home .hero-slide.is-product img.hero-bg { object-position: 50% 62%; }
+}
 .hero-steps { position: absolute; left: 6vw; bottom: 22px; display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; z-index: 3; }
 .hero-steps button { display: block; width: 28px; height: 3px; border: 0; padding: 0; background: rgba(0,0,0,.25); border-radius: 2px; cursor: pointer; }
 .hero-steps li.active button { background: #111; }

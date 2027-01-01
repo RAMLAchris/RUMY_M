@@ -177,6 +177,18 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .card .quickadd:hover { background: #2b2b2b; }
 .card .quickadd:active { transform: scale(.98); }
 .card .quickadd .bag-ic { flex-shrink: 0; }
+/* Phones: stack name above price and tighten the card so the button label never wraps */
+@media (max-width: 520px) {
+  .card { padding: 8px 8px 12px; border-radius: 18px; }
+  .card .imgwrap { border-radius: 12px; }
+  .card .wish-btn { top: 12px; right: 12px; width: 28px; height: 28px; font-size: 13px; }
+  .card .meta { padding: 10px 2px 0; }
+  .card .meta-row { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .card .meta .name { font-size: 14px; }
+  .card .meta .price { font-size: 14px; }
+  .card .meta .cat { font-size: 12px; }
+  .card .quickadd { margin-top: 10px; padding: 10px 8px; font-size: 12.5px; gap: 6px; }
+}
 
 /* ---------- shop layout (results) ---------- */
 .shop-layout { display: grid; grid-template-columns: 1fr; gap: 34px; padding: 34px 5vw 60px; }

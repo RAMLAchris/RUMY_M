@@ -27,20 +27,8 @@ const TRANSITIONS = {
 
 const RESTOCK_ON = ['cancelled', 'refunded'];
 
-// ------------------------------------------------------------ customer side
-async function listMine(userId, query = {}) {
-  return getRepo().listOrdersByUser(userId, { page: query.page, limit: query.limit });
-}
-
-/** 404 (not 403) for other customers' orders — existence is not leaked. */
-async function detailMine(userId, orderId) {
-  const order = await getRepo().getOrderDetail(orderId);
-  if (!order || Number(order.user_id) !== Number(userId)) throw httpError(404, 'Order not found.');
-  return order;
-}
-
 /**
- * Guest order tracking: order number + the email used at checkout.
+ * Guest order tracking: order number + the phone number used at checkout.
  * Returns status only (no address, no payment or account details).
  * Unknown order and wrong email give the same 404, so the lookup can't be used to test emails.
  */
@@ -116,4 +104,4 @@ async function updateStatus(orderId, status, actorId) {
   return repo.getOrderDetail(updated.id);
 }
 
-module.exports = { listMine, detailMine, trackGuestOrder, listAdmin, detailAdmin, updateStatus, TRANSITIONS };
+module.exports = { trackGuestOrder, listAdmin, detailAdmin, updateStatus, TRANSITIONS };

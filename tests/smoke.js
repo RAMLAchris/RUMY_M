@@ -168,6 +168,27 @@ const check = (name, cond, extra = '') => {
   const stockAfterRefund = (await req('GET', '/api/products/oversized-wool-coat')).json.data.product.variants.find((v) => v.id === variant.id).stock;
   check('refund restocks inventory', stockAfterRefund === originalStock, `${originalStock} expected, got ${stockAfterRefund}`);
 
+  console.log('— G: GPS location is optional, stored, and admin-only —');
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'GPS Shopper', customerPhone: '0722000111', county: 'Kiambu', town: 'Ruiru', address: 'Kamiti Road', latitude: -1.1467, longitude: 36.9601 } });
+  check('order with shared GPS accepted', r.status === 201, JSON.stringify(r.json).slice(0, 160));
+  const gpsOrderNo = r.json.data.order.order_number;
+  const gpsOrderRows = (await req('GET', `/api/admin/orders?q=${gpsOrderNo}`, { jar: adm })).json.data.rows;
+  const gpsOrder = gpsOrderRows.find((o) => o.order_number === gpsOrderNo);
+  r = await req('GET', `/api/admin/orders/${gpsOrder.id}`, { jar: adm });
+  const go = r.json.data.order;
+  check('admin sees GPS coords + GPS source', Math.abs(Number(go.delivery_latitude) + 1.1467) < 1e-6 && go.location_source === 'gps', JSON.stringify(go).slice(0, 200));
+  check('admin sees county/town/address', go.delivery_county === 'Kiambu' && go.delivery_town === 'Ruiru' && go.delivery_address === 'Kamiti Road');
+  r = await req('GET', `/api/orders/track?orderNumber=${gpsOrderNo}&phone=0722000111`);
+  check('public tracking never exposes coordinates', r.status === 200 && !('delivery_latitude' in r.json.data.order) && !('latitude' in r.json.data.order));
+  r = await req('POST', '/api/cart/items', { jar: cust, body: { variantId: variant.id, qty: 1 } });
+  r = await req('POST', '/api/checkout', { jar: cust, body: { customerName: 'Manual Shopper', customerPhone: '0722000222', county: 'Nairobi', town: 'CBD', address: 'Moi Avenue' } });
+  check('manual address order (no GPS) accepted', r.status === 201, `got ${r.status}`);
+  const manualNo = r.json.data.order.order_number;
+  const manualRow = (await req('GET', `/api/admin/orders?q=${manualNo}`, { jar: adm })).json.data.rows.find((o) => o.order_number === manualNo);
+  r = await req('GET', `/api/admin/orders/${manualRow.id}`, { jar: adm });
+  check('manual order is labelled non-GPS', r.json.data.order.location_source === null && r.json.data.order.delivery_latitude === null, JSON.stringify(r.json.data.order).slice(0, 160));
+
   console.log('— isolation & misc —');
   r = await req('PATCH', `/api/admin/products/${adminProductId}/status`, { jar: cust, body: { is_active: false } });
   check('open mode: non-admin can reach admin write', r.status === 200, `got ${r.status}`);

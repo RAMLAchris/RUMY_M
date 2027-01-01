@@ -600,7 +600,7 @@ class MysqlRepo {
 
   _orderSelect() {
     return `SELECT o.*,
-      COALESCE(o.customer_name, u.name) AS customer_name, u.email AS customer_email, COALESCE(o.customer_phone, u.phone) AS customer_phone,
+      COALESCE(o.customer_name, u.name) AS customer_name, COALESCE(o.customer_email, u.email) AS customer_email, COALESCE(o.customer_phone, u.phone) AS customer_phone,
       a.label AS a_label, a.full_name AS a_full_name, a.street AS a_street, a.city AS a_city,
       a.state AS a_state, a.postal_code AS a_postal_code, a.country AS a_country, a.phone AS a_phone
       FROM orders o LEFT JOIN users u ON u.id = o.user_id LEFT JOIN addresses a ON a.id = o.address_id`;

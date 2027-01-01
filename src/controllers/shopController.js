@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Storefront controllers: catalogue, bag, wishlist.
+ * Storefront controllers: catalogue and bag.
  * Thin layer — validates shape via middleware, delegates to services.
  */
 const catalog = require('../services/catalogService');
@@ -49,31 +49,7 @@ const removeCartItem = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { cart: data } });
 });
 
-// ------------------------------------------------------------- wishlist
-const getWishlist = asyncHandler(async (req, res) => {
-  const repo = getRepo();
-  const wl = await repo.getOrCreateWishlist(req.user.id);
-  res.json({ success: true, data: { items: await repo.getWishlistItems(wl.id) } });
-});
-const addWishlistItem = asyncHandler(async (req, res) => {
-  const repo = getRepo();
-  const { productId } = req.body;
-  if (!productId) throw httpError(400, 'productId is required.');
-  const product = await repo.findProductById(productId);
-  if (!product || product.is_active !== 1) throw httpError(404, 'Product not found.');
-  const wl = await repo.getOrCreateWishlist(req.user.id);
-  await repo.addWishlistItem(wl.id, product.id);
-  res.status(201).json({ success: true, data: { items: await repo.getWishlistItems(wl.id) } });
-});
-const removeWishlistItem = asyncHandler(async (req, res) => {
-  const repo = getRepo();
-  const wl = await repo.getOrCreateWishlist(req.user.id);
-  await repo.removeWishlistItem(wl.id, Number(req.params.productId));
-  res.json({ success: true, data: { items: await repo.getWishlistItems(wl.id) } });
-});
-
 module.exports = {
   listCategories, listCollections, listProducts, getProduct,
   getCart, addCartItem, updateCartItem, removeCartItem,
-  getWishlist, addWishlistItem, removeWishlistItem,
 };

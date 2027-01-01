@@ -446,11 +446,6 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
 .cat-circle:hover .ring { box-shadow: 0 0 0 2px #111; }
 
 .grid-5 { grid-template-columns: repeat(5, 1fr); }
-.refresh-banner { position: relative; margin: 70px 4vw 0; border-radius: 26px; overflow: hidden; min-height: 300px; background: #ddd center/cover no-repeat; display: flex; align-items: center; justify-content: flex-end; }
-.refresh-copy { background: rgba(255,255,255,.9); width: min(420px, 90%); margin: 30px 5vw 30px 0; padding: 36px 34px; border-radius: 22px; }
-.refresh-copy small { font-size: 11px; letter-spacing: .2em; color: #555; }
-.refresh-copy h2 { font-size: 34px; margin: 10px 0 12px; color: #111; }
-.refresh-copy p { color: #444; font-size: 14px; margin: 0 0 22px; }
 
 .features-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 56px 4vw 70px; }
 .feat { display: flex; gap: 14px; align-items: flex-start; }
@@ -469,8 +464,6 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; letter-spacing: -
   .promo-row { grid-template-columns: 1fr; }
   .hero-home { min-height: 460px; margin: 10px 3vw 0; }
   .hero-steps { display: none; }
-  .refresh-banner { justify-content: center; }
-  .refresh-copy { margin: 20px; width: auto; }
   .cat-circles { grid-template-columns: repeat(3, 1fr); }
 }
 

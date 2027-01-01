@@ -994,8 +994,26 @@ function parseRoute() {
   return { path, parts, query };
 }
 
+// Pages visited on this site, in order. The BACK button uses this list so it always
+// returns to the previous page on the site, not to an unrelated page in browser history.
+const navStack = [];
+function trackRoute() {
+  const h = location.hash || '#/';
+  if (navStack.length > 1 && navStack[navStack.length - 2] === h) navStack.pop(); // browser back/forward
+  else if (navStack[navStack.length - 1] !== h) navStack.push(h);
+}
+function goBackOnSite() {
+  if (navStack.length > 1) {
+    navStack.pop();
+    location.hash = navStack[navStack.length - 1];
+  } else {
+    location.hash = '#/';
+  }
+}
+
 async function router() {
   const { parts, query } = parseRoute();
+  trackRoute();
   window.scrollTo({ top: 0 });
   UI.qsa('.main-nav a').forEach((a) => a.classList.remove('active'));
   // one back button on every page except the homepage
@@ -1027,9 +1045,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // no sign-in page: identity (when needed) comes from the open-session API
 
   // product page back button: return to the previous page, or the shop
-  document.getElementById('page-back').addEventListener('click', () => {
-    if (history.length > 1) history.back(); else location.hash = '#/';
-  });
+  document.getElementById('page-back').addEventListener('click', goBackOnSite);
 
   // header wiring
   document.getElementById('menu-toggle').addEventListener('click', () => document.getElementById('main-nav').classList.toggle('open'));

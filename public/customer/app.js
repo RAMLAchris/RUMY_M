@@ -79,6 +79,7 @@ function productCard(p) {
   const onSale = p.discount_price != null;
   const out = p.total_stock <= 0;
   const wished = state.wishlistIds.has(p.id);
+  const bagIcon = '<svg class="bag-ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
   return `
   <div class="card" data-slug="${esc(p.slug)}">
     <a class="imgwrap" href="#/product/${esc(p.slug)}">
@@ -86,11 +87,13 @@ function productCard(p) {
     </a>
     <button class="wish-btn ${wished ? 'on' : ''}" data-wish="${p.id}" title="Wishlist">${wished ? '♥' : '♡'}</button>
     <a class="meta" href="#/product/${esc(p.slug)}">
-      <div class="name">${esc(p.name)}</div>
+      <div class="meta-row">
+        <span class="name">${esc(p.name)}</span>
+        <span class="price">${UI.money(p.effective_price)}${onSale ? `<span class="was">${UI.money(p.price)}</span>` : ''}</span>
+      </div>
       <div class="cat">${esc(p.category_name || 'Collection')}</div>
-      <div class="price">${UI.money(p.effective_price)}${onSale ? `<span class="was">${UI.money(p.price)}</span>` : ''}</div>
     </a>
-    ${out ? '' : `<button class="quickadd" data-quick="${p.id}" aria-label="Add ${esc(p.name)} to cart">ADD TO CART</button>`}
+    ${out ? '' : `<button class="quickadd" data-quick="${p.id}" aria-label="Add ${esc(p.name)} to cart">${bagIcon}<span>Add to cart</span></button>`}
   </div>`;
 }
 
